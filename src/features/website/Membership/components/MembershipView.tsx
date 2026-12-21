@@ -17,7 +17,8 @@ import {
 import membershipApi from "../api/membershipApi";
 import { PackageItem } from "../types/membership.types";
 
-export const MembershipView = () => {
+/** Plans for the signed-in user's account type (audience = their role). */
+export const MembershipView = ({ audience }: { audience?: string } = {}) => {
   const router = useRouter();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [backendPackages, setBackendPackages] = useState<PackageItem[]>([]);
@@ -32,13 +33,25 @@ export const MembershipView = () => {
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponError, setCouponError] = useState("");
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+  // Monthly or annual billing (plans are created per duration in admin).
+  const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
+  const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/membership/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => setCurrentPlanId(res?.data?.planId ?? null))
+      .catch(() => setCurrentPlanId(null));
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
     async function loadPackages() {
       setIsLoading(true);
       try {
-        const pkgs = await membershipApi.getMembershipPackages();
+        const pkgs = await membershipApi.getMembershipPackages(
+          audience ? { audience } : undefined
+        );
         if (pkgs && pkgs.length > 0 && isMounted) {
           setBackendPackages(pkgs);
         }
@@ -55,7 +68,7 @@ export const MembershipView = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [audience]);
 
   // Map backend packages to UI presentation plans
   const plans = useMemo<any[]>(() => {
@@ -70,7 +83,7 @@ export const MembershipView = () => {
             : !isFree && !isEnterprise;
 
         const price = pkg.price;
-        const period = pkg.duration ? `/${pkg.duration}` : "/month";
+        const period = pkg.duration === "yearly" ? "/year" : "/month";
         const normalizedTitle = title.toLowerCase();
         const registrationLabel = normalizedTitle.includes("carer")
           ? "as a carer"
@@ -128,46 +141,11 @@ export const MembershipView = () => {
     return [];
   }, [backendPackages]);
 
-  const comparisonFeatures = [
-    {
-      name: "Directory Placement",
-      free: "Standard",
-      premium: "Enhanced",
-      enterprise: "Top-Tier Featured",
-    },
-    {
-      name: "Job Postings",
-      free: "2 / month",
-      premium: "Unlimited",
-      enterprise: "Unlimited Priority",
-    },
-    {
-      name: "Candidate Search Access",
-      free: false,
-      premium: true,
-      enterprise: true,
-    },
-    {
-      name: "Analytics Dashboard",
-      free: "Basic",
-      premium: "Advanced",
-      enterprise: "Real-time & Custom",
-    },
-    { name: "Direct Messaging", free: false, premium: true, enterprise: true },
-    { name: "Priority Support", free: false, premium: true, enterprise: true },
-    {
-      name: "Dedicated Account Manager",
-      free: false,
-      premium: false,
-      enterprise: true,
-    },
-    {
-      name: "API & Custom Integrations",
-      free: false,
-      premium: false,
-      enterprise: true,
-    },
-  ];
+  const hasMonthly = plans.some((p) => p.duration !== "yearly");
+  const hasYearly = plans.some((p) => p.duration === "yearly");
+  const visiblePlans = plans.filter((p) =>
+    billing === "yearly" ? p.duration === "yearly" : p.duration !== "yearly"
+  );
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[1];
 
@@ -306,10 +284,26 @@ export const MembershipView = () => {
           </p>
         </div>
 
-        <div className="text-3xl md:text-5xl text-center font-extrabold text-cyan-700 tracking-tight leading-tight mt-6">
-          Membership options are avialable from within your profiles when you
-          regsister.
-        </div>
+        {hasMonthly && hasYearly && (
+          <div className="relative z-10 mt-10 flex justify-center">
+            <div role="tablist" aria-label="Billing period" className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
+              {(["monthly", "yearly"] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  role="tab"
+                  aria-selected={billing === b}
+                  onClick={() => setBilling(b)}
+                  className={`rounded-full px-6 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                    billing === b ? "bg-[#2D6A9F] text-white shadow" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {b === "monthly" ? "Monthly" : "Annual"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Plan Pricing Cards Grid */}
@@ -330,7 +324,7 @@ export const MembershipView = () => {
               </div>
             ))}
           </div>
-        ) : plans.length === 0 ? (
+        ) : visiblePlans.length === 0 ? (
           <div className="bg-white border border-slate-100 rounded-3xl p-12 text-center shadow-sm max-w-xl mx-auto">
             <h3 className="text-xl font-bold text-slate-800">
               No Membership Plans Available
@@ -342,7 +336,7 @@ export const MembershipView = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch">
-            {plans.map((plan) => {
+            {visiblePlans.map((plan) => {
               const Icon = plan.icon;
 
               return (
@@ -414,109 +408,28 @@ export const MembershipView = () => {
                   </div>
 
                   {/* Action Button */}
-                  <button
-                    onClick={() => handlePlanAction(plan.id)}
-                    className="w-full border-2 border-[#007C9C] bg-white px-4 py-2.5 text-center text-[#007C9C] transition-colors duration-200 hover:bg-[#007C9C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007C9C] cursor-pointer active:scale-[0.99]"
-                  >
-                    <span className="block font-serif text-[clamp(2rem,4vw,2.65rem)] italic leading-none tracking-tight">
-                      Register now
-                    </span>
-                    <span className="mt-1 block text-sm font-bold italic leading-none">
-                      {plan.registrationLabel}
-                    </span>
-                  </button>
+                  {currentPlanId === plan.id ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full rounded-2xl border-2 border-emerald-600 bg-emerald-50 px-4 py-3.5 text-center text-base font-bold text-emerald-700 cursor-default"
+                    >
+                      Your current plan
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handlePlanAction(plan.id)}
+                      className="w-full rounded-2xl border-2 border-[#007C9C] bg-white px-4 py-3.5 text-center text-base font-bold text-[#007C9C] transition-colors duration-200 hover:bg-[#007C9C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007C9C] cursor-pointer active:scale-[0.99]"
+                    >
+                      {currentPlanId ? "Switch to this plan" : "Choose plan"}
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
-      </div>
-
-      {/* Feature Comparison Matrix Section */}
-      <div className="container mx-auto px-6 md:px-12 lg:px-20 xl:px-32 mt-24">
-        <div className="bg-white border border-slate-100 rounded-3xl p-8 md:p-12 shadow-sm flex flex-col gap-8">
-          <div className="text-center max-w-xl mx-auto flex flex-col gap-2">
-            <h2 className="text-2xl md:text-3xl font-extrabold text-[#1B2C54]">
-              Compare Plan Features
-            </h2>
-            <p className="text-sm text-slate-500 font-medium">
-              Everything you need to evaluate the best fit for your
-              organization.
-            </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100">
-                  <th className="py-4 text-sm font-bold text-slate-800">
-                    Feature Overview
-                  </th>
-                  <th className="py-4 text-sm font-bold text-slate-800 text-center">
-                    Free Starter
-                  </th>
-                  <th className="py-4 text-sm font-bold text-[#2D6A9F] text-center">
-                    Premium Growth
-                  </th>
-                  <th className="py-4 text-sm font-bold text-indigo-600 text-center">
-                    Enterprise Scale
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {comparisonFeatures.map((row, idx) => (
-                  <tr
-                    key={idx}
-                    className="hover:bg-slate-50/50 transition-colors"
-                  >
-                    <td className="py-4 font-medium text-slate-700">
-                      {row.name}
-                    </td>
-                    <td className="py-4 text-center text-slate-500">
-                      {typeof row.free === "boolean" ? (
-                        row.free ? (
-                          <Check className="size-4 text-emerald-600 mx-auto" />
-                        ) : (
-                          <X className="size-4 text-slate-300 mx-auto" />
-                        )
-                      ) : (
-                        <span className="text-xs font-semibold">
-                          {row.free}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 text-center text-slate-700 font-semibold">
-                      {typeof row.premium === "boolean" ? (
-                        row.premium ? (
-                          <Check className="size-4 text-emerald-600 mx-auto" />
-                        ) : (
-                          <X className="size-4 text-slate-300 mx-auto" />
-                        )
-                      ) : (
-                        <span className="text-xs font-bold text-[#2D6A9F]">
-                          {row.premium}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 text-center text-slate-700 font-semibold">
-                      {typeof row.enterprise === "boolean" ? (
-                        row.enterprise ? (
-                          <Check className="size-4 text-emerald-600 mx-auto" />
-                        ) : (
-                          <X className="size-4 text-slate-300 mx-auto" />
-                        )
-                      ) : (
-                        <span className="text-xs font-bold text-indigo-600">
-                          {row.enterprise}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
       </div>
 
       {/* Plan Selection Modal */}

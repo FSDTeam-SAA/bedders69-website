@@ -1,6 +1,7 @@
 "use client";
 
 import ProductCard from "@/components/shared/ProductCard";
+import { NO_IMAGE_PLACEHOLDER } from "@/lib/placeholder";
 import { useMarketplaceListings } from "../../hooks/useHome";
 import { FiArrowUpRight } from "react-icons/fi";
 import { ShoppingBag, RefreshCw } from "lucide-react";
@@ -107,12 +108,12 @@ const CareMarketplace = () => {
               const image =
                 product.photos && product.photos.length > 0
                   ? product.photos[0]
-                  : "/images/product-1.png";
+                  : NO_IMAGE_PLACEHOLDER;
 
               const priceStr =
                 product.price !== undefined
                   ? `£${product.price.toFixed(2)}`
-                  : "£99.00";
+                  : "Price on request";
 
               return (
                 <ProductCard

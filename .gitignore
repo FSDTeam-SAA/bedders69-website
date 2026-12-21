@@ -44,6 +44,4 @@ next-env.d.ts
 config.bat
 
 # local env files (secrets)
-.env
-.env.*
 !.env.example

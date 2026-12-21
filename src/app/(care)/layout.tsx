@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { initialsAvatar } from "@/lib/placeholder";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,6 +16,7 @@ import {
   Shield,
   UserCircle2,
   X,
+  Medal,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -28,6 +30,7 @@ const navigationItems = [
   { href: "/care/my-applications", label: "My Applications", icon: BookmarkPlus },
   { href: "/care/saved-jobs", label: "Saved Jobs", icon: Save },
   { href: "/care/profile", label: "My Profile", icon: UserCircle2 },
+  { href: "/membership", label: "Membership", icon: Medal },
   { href: "/care/security", label: "Security", icon: Shield },
 ];
 
@@ -136,7 +139,7 @@ export default function CarersLayout({
   }
 
   const carerName = userProfile?.careName || "Carer";
-  const avatarUrl = userProfile?.profilePicture || "/images/carer-male.png";
+  const avatarUrl = userProfile?.profilePicture || initialsAvatar(carerName);
 
   return (
     <div className="min-h-screen overflow-hidden bg-white text-slate-900">

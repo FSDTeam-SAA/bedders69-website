@@ -44,6 +44,29 @@ export const companyProfileApi = {
 
     return data;
   },
+
+  /**
+   * Upload a new logo and/or cover photo (multipart). The backend stores the
+   * files on Cloudinary and saves the URLs on the company profile.
+   */
+  async uploadImages(files: {
+    logo?: File | null;
+    coverPhoto?: File | null;
+  }): Promise<CompanyProfileResponse<CareCompanyProfile>> {
+    const formData = new FormData();
+    if (files.logo) formData.append("logo", files.logo);
+    if (files.coverPhoto) formData.append("coverPhoto", files.coverPhoto);
+
+    const response = await fetch("/api/care-company/profile", {
+      method: "PATCH",
+      body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data?.message || "Failed to upload images");
+    }
+    return data;
+  },
 };
 
 export default companyProfileApi;

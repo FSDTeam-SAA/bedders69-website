@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Star, MapPin, ChevronLeft, ChevronRight, Building2, Phone, Sparkles } from "lucide-react";
+import { MapPin, ChevronLeft, ChevronRight, Building2, Phone, Sparkles } from "lucide-react";
 import agenciesApi from "../api/agenciesApi";
 import { AgencyItem, AgencyProps } from "../types/agencies.types";
 
@@ -71,29 +71,18 @@ export const AgenciesList = ({
   // Map backend agencies to AgencyProps
   const allAgencies = useMemo<AgencyProps[]>(() => {
     if (backendAgencies && backendAgencies.length > 0) {
-      return backendAgencies.map((agency, idx) => {
-        const ratingNum = (4.6 + (idx % 4) * 0.1).toFixed(1);
-        const reviewsCount = 45 + (idx + 1) * 11;
-        const loc =
-          agency.address ||
-          (agency.city ? `${agency.city}, UK` : "United Kingdom");
-
-        const servs =
-          agency.services && agency.services.length > 0
-            ? agency.services
-            : ["Healthcare Assistants", "Nurse Recruitment", "Care Support"];
-
+      return backendAgencies.map((agency) => {
+        // Only data saved on the agency profile — empty fields stay empty.
         return {
           id: agency.id,
           name: agency.organizationName,
-          location: loc,
-          rating: ratingNum,
-          reviews: reviewsCount,
-          services: servs,
-          phone: agency.phoneNumber || "+44 20 7946 0991",
-          email: agency.email || "info@careagency.co.uk",
-          website: agency.websiteLink || "www.careagency.co.uk",
+          location: agency.address || agency.city || "",
+          services: agency.services || [],
+          phone: agency.phoneNumber || "",
+          email: agency.email || "",
+          website: agency.websiteLink || "",
           description: agency.description,
+          logo: agency.logo || "",
         };
       });
     }
@@ -221,7 +210,7 @@ export const AgenciesList = ({
           {paginatedAgencies.map((agency) => {
             const initials = getAgencyInitials(agency.name);
             const slug = encodeURIComponent(agency.name.toLowerCase().replace(/\s+/g, "-"));
-            const detailsUrl = `/services/${slug}`;
+            const detailsUrl = `/services/${agency.id ? encodeURIComponent(agency.id) : slug}`;
 
             return (
               <div
@@ -233,9 +222,14 @@ export const AgenciesList = ({
                   {/* Agency Initials Profile Badge */}
                   <Link
                     href={detailsUrl}
-                    className="size-14 rounded-2xl bg-slate-100 border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm text-slate-700 font-bold text-lg tracking-wide select-none group-hover:bg-slate-200/60 group-hover:border-slate-300 transition-colors block cursor-pointer"
+                    className="size-14 overflow-hidden rounded-2xl bg-slate-100 border border-slate-200/90 flex items-center justify-center shrink-0 shadow-sm text-slate-700 font-bold text-lg tracking-wide select-none group-hover:bg-slate-200/60 group-hover:border-slate-300 transition-colors block cursor-pointer"
                   >
-                    {initials}
+                    {agency.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={agency.logo} alt={agency.name} className="h-full w-full object-cover" />
+                    ) : (
+                      initials
+                    )}
                   </Link>
 
                   <div className="flex flex-col gap-1.5 min-w-0 flex-1">
@@ -250,18 +244,15 @@ export const AgenciesList = ({
                       </span>
                     </div>
 
-                    {/* Location & Rating */}
+                    {/* Location */}
+                    {agency.location && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 mt-1">
                       <div className="flex items-center gap-1">
                         <MapPin className="size-3.5 text-slate-400 shrink-0" />
                         <span className="truncate">{agency.location}</span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Star className="size-3.5 fill-amber-400 text-amber-400 shrink-0" />
-                        <span className="font-bold text-slate-700">{agency.rating}</span>
-                        <span className="text-slate-400">({agency.reviews} reviews)</span>
-                      </div>
                     </div>
+                    )}
 
                     {/* Services Tags */}
                     <div className="flex flex-wrap gap-1.5 mt-2">

@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { normalizeWebsite } from "@/lib/url";
 import Image from "next/image";
 import RecruitmentAgencySidebar from "@/features/recruitment-agency/components/RecruitmentAgencySidebar";
 import {
   AlertCircle,
   Check,
-  ChevronDown,
   FileText,
   Loader2,
   Pencil,
@@ -120,17 +120,16 @@ export default function AgencyProfile() {
                   typeof d === "string" ? { name: d.split("/").pop() || "Uploaded Document", url: d } : d
                 )
               );
-            } else if (typeof window !== "undefined") {
-              try {
-                const storedDocs = localStorage.getItem("bedders_uploaded_docs");
-                if (storedDocs) {
-                  const parsedDocs = JSON.parse(storedDocs);
-                  if (Array.isArray(parsedDocs) && parsedDocs.length > 0) {
-                    setUploadedDocs(parsedDocs);
-                  }
-                }
-              } catch (e) {}
             }
+            // Verification papers uploaded at registration / here.
+            fetch("/api/profile/verification-documents", { cache: "no-store" })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((body) => {
+                if (Array.isArray(body?.data) && body.data.length > 0) {
+                  setUploadedDocs(body.data.map((d: any) => ({ name: d.name, url: d.url })));
+                }
+              })
+              .catch(() => {});
 
             if (effectiveLogo) {
               setLogoUrl(effectiveLogo);
@@ -178,7 +177,7 @@ export default function AgencyProfile() {
     const payload: Record<string, any> = {
       name: agencyName,
       registerNumber: companyRegNumber,
-      website: website,
+      website: normalizeWebsite(website),
       discription: companyDescription,
       email: email,
       phoneNumber: phoneNumber,
@@ -276,14 +275,25 @@ export default function AgencyProfile() {
     }
   };
 
-  const handleDocFileSelect = (e: React.ChangeEvent<HTMLInputElement>, docTitle: string) => {
+  const handleDocFileSelect = async (e: React.ChangeEvent<HTMLInputElement>, docTitle: string) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setUploadedDocs((prev) => [
-        ...prev.filter((d) => d.name !== file.name),
-        { name: `${docTitle}: ${file.name}` },
-      ]);
-      triggerToast(`${docTitle} document uploaded successfully!`);
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      triggerToast(`${file.name} is larger than 10 MB.`);
+      return;
+    }
+    triggerToast(`Uploading ${file.name}...`);
+    try {
+      const form = new FormData();
+      form.append("documents", file);
+      const res = await fetch("/api/profile/verification-documents", { method: "POST", body: form });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message || "Upload failed");
+      setUploadedDocs((body.data || []).map((d: any) => ({ name: d.name, url: d.url })));
+      triggerToast(`${docTitle} document uploaded.`);
+    } catch (err: any) {
+      triggerToast(err?.message || "Upload failed. Please try again.");
     }
   };
 
@@ -517,12 +527,12 @@ export default function AgencyProfile() {
                         <div className="relative">
                           <input
                             type="text"
+                            inputMode="url"
                             value={website}
                             onChange={(e) => setWebsite(e.target.value)}
-                            placeholder="https://www.youragency.com"
-                            className="w-full h-12 p-4 pr-10 rounded-lg border border-neutral-300 bg-white text-base text-slate-800 outline-none focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700 transition-all placeholder:text-gray-400"
+                            placeholder="e.g. www.youragency.co.uk"
+                            className="w-full h-12 p-4 rounded-lg border border-neutral-300 bg-white text-base text-slate-800 outline-none focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700 transition-all placeholder:text-gray-400"
                           />
-                          <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-400 pointer-events-none" />
                         </div>
                       </div>
                     </div>
@@ -747,7 +757,13 @@ export default function AgencyProfile() {
                         <span className="text-sm font-semibold text-slate-700">Uploaded Documents:</span>
                         {uploadedDocs.map((doc, idx) => (
                           <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-lg border border-slate-200 text-sm text-slate-800">
-                            <span className="font-medium truncate">{doc.name}</span>
+                            {doc.url ? (
+                              <a href={doc.url} target="_blank" rel="noopener noreferrer" className="font-medium truncate text-cyan-700 underline">
+                                {doc.name}
+                              </a>
+                            ) : (
+                              <span className="font-medium truncate">{doc.name}</span>
+                            )}
                             <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
                               <Check className="size-3.5" /> Attached
                             </span>

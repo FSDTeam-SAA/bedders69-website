@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import findCareApi from "../api/findCareApi";
 import savedCarersApi from "@/features/care-company/saved-carers/api/savedCarersApi";
 import { CarerItem } from "../types/findCare.types";
+import { carerExperienceYears, carerInitial, carerLocation, carerSkills } from "../utils/carer";
 
 export interface CarerProps {
   id?: string;
@@ -15,9 +16,11 @@ export interface CarerProps {
   biography: string;
   skills: string[];
   experience: string;
+  /** Carer uploaded a DBS certificate. */
   verified: boolean;
   available: boolean;
   image?: string;
+  rate?: string;
 }
 
 interface CarersListProps {
@@ -25,15 +28,6 @@ interface CarersListProps {
   selectedServiceTypes: string[];
   selectedRegions: string[];
 }
-
-const fallbackCarerImages = [
-  "https://images.unsplash.com/photo-1594824813681-364e2d31298c?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
-];
 
 export const CarersList = ({
   searchQuery,
@@ -149,12 +143,10 @@ export const CarersList = ({
           bio: carer.biography,
           skills: carer.skills,
           experience: carer.experience,
-          verified: carer.verified ? "DBS Verified" : "Verified",
-          rate: "£18/hr",
+          verified: carer.verified ? "DBS Certificate" : "",
+          rate: carer.rate || "",
           available: carer.available,
           image: carer.image || "",
-          rating: 4.9,
-          reviews: 12,
         });
         setSavedCarerIds((prev) => {
           const next = new Set(prev);
@@ -201,36 +193,20 @@ export const CarersList = ({
   // Map backend carers to CarerProps
   const allCarers = useMemo<CarerProps[]>(() => {
     if (backendCarers && backendCarers.length > 0) {
-      return backendCarers.map((c, idx) => {
-        const photo =
-          c.profilePicture ||
-          fallbackCarerImages[idx % fallbackCarerImages.length];
-
-        const loc =
-          c.address ||
-          (c.postCode ? `UK (${c.postCode})` : "London, UK");
-
-        const skills =
-          c.skills && c.skills.length > 0
-            ? c.skills
-            : c.specialisms && c.specialisms.length > 0
-            ? c.specialisms
-            : ["Personal Care", "Companionship"];
-
-        const expYears = c.yearsOfExperience || (idx % 4) + 2;
-
+      // Only what is saved on the carer profile — nothing made up.
+      return backendCarers.map((c) => {
+        const expYears = carerExperienceYears(c);
         return {
           id: c.id,
           name: c.careName,
-          location: loc,
-          biography:
-            c.professionalSummary ||
-            `Compassionate and certified care professional with ${expYears}+ years supporting elderly and vulnerable adults.`,
-          skills: skills,
-          experience: `${expYears} Years Exp`,
-          verified: true,
+          location: carerLocation(c),
+          biography: c.professionalSummary?.trim() || "",
+          skills: carerSkills(c),
+          experience: expYears ? `${expYears} Years Exp` : "",
+          verified: Boolean(c.hasDbsCertificate),
           available: c.isAvailable !== false,
-          image: photo,
+          image: c.profilePicture?.trim() || "",
+          rate: c.hourlyRate || "",
         };
       });
     }
@@ -318,7 +294,7 @@ export const CarersList = ({
             <span className="text-[#1B2C54]">Carers</span>
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            {totalItems} verified independent carers ready for care assignments
+            {totalItems} independent {totalItems === 1 ? "carer" : "carers"} registered
           </p>
         </div>
         {totalItems > 0 && (
@@ -352,10 +328,10 @@ export const CarersList = ({
       {!isLoading && paginatedCarers.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {paginatedCarers.map((carer, index) => {
-            const slug = encodeURIComponent(
-              carer.name.toLowerCase().replace(/\s+/g, "-")
-            );
-            const carerUrl = `/find-care/${slug}`;
+            // Link by id: several carers can share the same name.
+            const carerUrl = `/find-care/${encodeURIComponent(
+              carer.id || carer.name.toLowerCase().replace(/\s+/g, "-")
+            )}`;
             const isSaved = savedCarerIds.has(String(carer.id || ""));
 
             return (
@@ -374,11 +350,18 @@ export const CarersList = ({
                         Available
                       </span>
                     )}
-                    <img
-                      src={carer.image || fallbackCarerImages[index % fallbackCarerImages.length]}
-                      alt={carer.name}
-                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                    />
+                    {carer.image ? (
+                      <img
+                        src={carer.image}
+                        alt={carer.name}
+                        className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-slate-100 to-cyan-50 text-cyan-700/70">
+                        <span className="text-5xl font-bold">{carerInitial(carer.name)}</span>
+                        <span className="text-[10px] font-medium text-slate-400">No photo available</span>
+                      </div>
+                    )}
                   </Link>
 
                   {/* Bookmark / Save Carer Button */}
@@ -424,7 +407,7 @@ export const CarersList = ({
                         </h3>
                       </Link>
                       <p className="text-xs text-slate-500 leading-relaxed font-medium line-clamp-2 h-8">
-                        {carer.biography}
+                        {carer.biography || carer.location}
                       </p>
                     </div>
 
@@ -449,12 +432,14 @@ export const CarersList = ({
 
                       {/* Row 2: Experience and verification */}
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-[#0A66C2]">
-                        <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
-                          {carer.experience}
-                        </span>
+                        {carer.experience && (
+                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
+                            {carer.experience}
+                          </span>
+                        )}
                         {carer.verified && (
                           <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md">
-                            DBS Verified
+                            DBS Certificate
                           </span>
                         )}
                       </div>

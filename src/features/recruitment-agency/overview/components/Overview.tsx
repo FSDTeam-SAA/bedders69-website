@@ -24,7 +24,8 @@ import {
   Cell,
 } from "recharts";
 
-const timeFilters = ["1M", "3M", "6M", "1Y"];
+// Data is monthly, so the shortest range is 3 months (no invented weekly split).
+const timeFilters = ["3M", "6M", "1Y"];
 
 export default function Overview() {
   const [selectedTimeFilter, setSelectedTimeFilter] = useState("1Y");
@@ -239,16 +240,7 @@ export default function Overview() {
                   let activeMonths = monthsAll;
                   let activeValues = rawPipeline;
 
-                  if (selectedTimeFilter === "1M") {
-                    const currentVal = rawPipeline[currentMonthIdx] ?? rawPipeline[rawPipeline.length - 1] ?? 0;
-                    activeMonths = ["Week 1", "Week 2", "Week 3", "Week 4"];
-                    activeValues = [
-                      Math.round(currentVal * 0.1),
-                      Math.round(currentVal * 0.25),
-                      Math.round(currentVal * 0.5),
-                      currentVal,
-                    ];
-                  } else if (selectedTimeFilter === "3M") {
+                  if (selectedTimeFilter === "3M") {
                     const start = Math.max(0, currentMonthIdx - 2);
                     const end = currentMonthIdx + 1;
                     activeMonths = monthsAll.slice(start, end);

@@ -100,20 +100,20 @@ export const JobsList = ({
         const tags =
           j.requiredSkills && j.requiredSkills.length > 0
             ? j.requiredSkills
-            : ["Care Assistant", "Healthcare Support"];
+            : [];
 
         return {
           id: j.id,
           title: j.title,
-          company: j.organization?.name || "Verified Care Provider",
-          urgent: idx % 3 === 0,
+          company: j.organization?.name || "Care provider",
+          urgent: false,
           location: loc,
           type: formatJobType(j.jobType),
           salary: salaryStr,
           tags: tags,
           rawSalaryMin: j.salaryMin,
           rawSalaryMax: j.salaryMax,
-          experienceYears: j.requiredExperience || 2,
+          experienceYears: j.requiredExperience ?? 0,
           publishedAt: j.publishedAt || j.createdAt,
           description: j.description || "",
         };
@@ -272,7 +272,7 @@ export const JobsList = ({
             const slug = encodeURIComponent(
               job.title.toLowerCase().replace(/\s+/g, "-")
             );
-            const jobUrl = `/jobs/${slug}`;
+            const jobUrl = `/jobs/${job.id ? encodeURIComponent(job.id) : slug}`;
 
             return (
               <div

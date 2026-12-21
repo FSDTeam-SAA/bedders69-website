@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useId } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import {
   Trash2,
@@ -61,14 +61,15 @@ export const CartView = () => {
     "cart" | "submitting" | "success"
   >("cart");
 
-  // Form states for simulated checkout
+  const searchParams = useSearchParams();
+  const [checkoutError, setCheckoutError] = useState("");
+
+  // Delivery details sent with the order
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("card");
 
   const fullNameInputId = useId();
   const addressInputId = useId();
-  const paymentMethodSelectId = useId();
 
   const currentShippingCost =
     SHIPPING_OPTIONS.find((s) => s.id === shippingOption)?.price ?? 5.0;
@@ -170,14 +171,47 @@ export const CartView = () => {
     } catch {
       // continue
     }
+    setCheckoutError("");
     setCheckoutStep("submitting");
+    try {
+      // The server re-reads prices, stock and delivery cost, creates the
+      // orders and returns a Stripe payment page.
+      const res = await fetch("/api/orders/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cartItems.map((i) => ({ id: i.id, quantity: i.quantity })),
+          shippingOption,
+          fullName: fullName.trim(),
+          address: address.trim() || undefined,
+          couponCode: appliedCoupon?.couponCode || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const url = data?.data?.checkoutUrl;
+      if (!res.ok || !url) {
+        const msg = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
+        throw new Error(msg || "Could not start checkout");
+      }
+      window.location.assign(url);
+    } catch (err: any) {
+      setCheckoutError(err?.message || "Could not start checkout");
+      setCheckoutStep("cart");
+    }
+  };
 
-    setTimeout(() => {
-      setCheckoutStep("success");
+  // Back from Stripe: paid → empty the cart and show the confirmation.
+  useEffect(() => {
+    const result = searchParams.get("checkout");
+    if (result === "success") {
       clearCart();
       setAppliedCoupon(null);
-    }, 1500);
-  };
+      setCheckoutStep("success");
+    } else if (result === "cancelled") {
+      setCheckoutError("Payment was cancelled — you have not been charged. Your cart is still here.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const productDiscount = appliedCoupon ? appliedCoupon.productDiscount : 0;
   const deliveryDiscount = appliedCoupon ? appliedCoupon.deliveryDiscount : 0;
@@ -210,11 +244,11 @@ export const CartView = () => {
             </div>
             <div className="flex flex-col gap-2">
               <h2 className="text-2xl font-bold text-slate-800">
-                Order Placed Successfully!
+                Payment received — thank you!
               </h2>
               <p className="text-sm text-slate-500 max-w-sm mx-auto leading-relaxed">
-                Thank you for your purchase. We have received your order request
-                and our team will get in touch with you shortly.
+                Your order has been sent to the supplier. You will get an email
+                receipt from Stripe, and the supplier will arrange delivery.
               </p>
             </div>
             <Link
@@ -541,23 +575,14 @@ export const CartView = () => {
                     />
                   </div>
 
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={paymentMethodSelectId}
-                      className="text-[10px] font-bold text-slate-400 uppercase"
-                    >
-                      Payment Method
-                    </label>
-                    <select
-                      id={paymentMethodSelectId}
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                      className="border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:outline-none focus:border-[#2D6A9F] font-semibold bg-white cursor-pointer"
-                    >
-                      <option value="card">Credit / Debit Card</option>
-                      <option value="invoice">Invoice / Care Budget</option>
-                    </select>
-                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    You will pay by card on the secure Stripe page. Prices in GBP.
+                  </p>
+                  {checkoutError && (
+                    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                      {checkoutError}
+                    </p>
+                  )}
 
                   <button
                     type="submit"
@@ -565,8 +590,8 @@ export const CartView = () => {
                     className="w-full mt-4 py-3.5 bg-[#2D6A9F] hover:bg-[#20527F] disabled:bg-slate-300 text-white rounded-xl text-sm font-bold transition-all shadow-sm hover:shadow text-center cursor-pointer active:scale-98"
                   >
                     {checkoutStep === "submitting"
-                      ? "Processing Checkout..."
-                      : `Place Order Now (£${finalTotal.toFixed(2)})`}
+                      ? "Opening secure payment..."
+                      : `Pay £${finalTotal.toFixed(2)}`}
                   </button>
                 </form>
               </div>

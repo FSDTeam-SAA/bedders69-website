@@ -15,7 +15,19 @@ export const jobsApi = {
     const response = await api.get<ApiResponse<JobItem[]>>("/jobs/search-jobs", {
       params,
     });
-    return response.data;
+    // The API returns raw documents: expose the Mongo id and the posting company's name.
+    const body = response.data;
+    if (Array.isArray(body?.data)) {
+      body.data = body.data.map((j: any) => ({
+        ...j,
+        id: String(j.id || j._id || ""),
+        organization: j.organization || (j.organizationUserId && typeof j.organizationUserId === "object"
+          ? { name: j.organizationUserId.fullName }
+          : undefined),
+        requiredExperience: j.requiredExperience ?? j.minExperience,
+      }));
+    }
+    return body;
   },
 
   /**

@@ -102,7 +102,10 @@ export function useCompanyProfile() {
     }
   }, []);
 
-  const updateProfile = async (payload: UpdateCompanyProfilePayload): Promise<boolean> => {
+  const updateProfile = async (
+    payload: UpdateCompanyProfilePayload,
+    images?: { logo?: File | null; coverPhoto?: File | null }
+  ): Promise<boolean> => {
     setIsUpdating(true);
     setUpdateError(null);
     try {
@@ -116,7 +119,10 @@ export function useCompanyProfile() {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedLocal));
       }
 
-      const response = await companyProfileApi.updateMyProfile(payload);
+      let response = await companyProfileApi.updateMyProfile(payload);
+      if (images?.logo || images?.coverPhoto) {
+        response = await companyProfileApi.uploadImages(images);
+      }
       if (response && response.data) {
         const merged = { ...updatedLocal, ...response.data };
         setProfile(merged);

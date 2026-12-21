@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, FormEvent } from "react";
+import { isValidWebsite, normalizeWebsite, WEBSITE_PLACEHOLDER } from "@/lib/url";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,17 +14,59 @@ import {
   Loader2,
   Eye,
   EyeOff,
+  ExternalLink,
 } from "lucide-react";
+import {
+  CQC_FIND_NUMBER_URL,
+  CQC_NUMBER_HINT,
+  isValidCqcNumber,
+  normalizeCqcNumber,
+  ORGANIZATION_TYPES,
+} from "@/lib/cqc";
+
+// Field wording per account type. CQC-registered companies see CQC labels so
+// they know to enter the details exactly as registered with CQC.
+const FORM_TEXT = {
+  cqc: {
+    title: "CQC Registered Company Details",
+    subtitle: "Enter your details exactly as they appear on your CQC registration.",
+    name: "CQC Registered Company Name",
+    namePlaceholder: "Company name as registered with CQC",
+    email: "CQC Registered Email",
+    emailPlaceholder: "Email address registered with CQC",
+    phone: "CQC Registered Phone Number",
+    phonePlaceholder: "Phone number registered with CQC",
+    address: "CQC Registered Address",
+    addressPlaceholder: "Registered address as shown on CQC",
+  },
+  default: {
+    title: "Business Information",
+    subtitle: "Provide your business details to create your organization profile.",
+    name: "Company Name",
+    namePlaceholder: "Enter your company name",
+    email: "Email",
+    emailPlaceholder: "Enter your email address",
+    phone: "Phone Number",
+    phonePlaceholder: "Enter your phone number",
+    address: "Address",
+    addressPlaceholder: "Enter your business address",
+  },
+};
 
 export const BusinessInformationView = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const accountType = searchParams.get("type") || "care_company";
+  const isCqcCompany = accountType === "care_company";
+  const text = isCqcCompany ? FORM_TEXT.cqc : FORM_TEXT.default;
 
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [registrationNumber, setRegistrationNumber] = useState("");
+  const [cqcNumber, setCqcNumber] = useState("");
+  const [organizationType, setOrganizationType] = useState("");
+  const [postCode, setPostCode] = useState("");
   const [website, setWebsite] = useState("");
   const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
@@ -98,6 +141,26 @@ export const BusinessInformationView = () => {
       return;
     }
 
+    if (isCqcCompany) {
+      if (!organizationType) {
+        setError("Please select your organization type.");
+        return;
+      }
+      if (!isValidCqcNumber(cqcNumber)) {
+        setError(`Please enter a valid CQC registration number. ${CQC_NUMBER_HINT}`);
+        return;
+      }
+      if (!postCode.trim()) {
+        setError("Please enter your postcode.");
+        return;
+      }
+    }
+
+    if (!isValidWebsite(website)) {
+      setError("Please enter a valid website, e.g. www.yourcompany.co.uk");
+      return;
+    }
+
     if (!password) {
       setError("Password is required.");
       return;
@@ -129,8 +192,15 @@ export const BusinessInformationView = () => {
           address: address.trim(),
           registrationNumber: registrationNumber.trim(),
           registerNumber: registrationNumber.trim(),
-          website: website.trim(),
-          websiteLink: website.trim(),
+          ...(isCqcCompany
+            ? {
+                cqcRegistrationNumber: normalizeCqcNumber(cqcNumber),
+                organizationType,
+                postCode: postCode.trim().toUpperCase(),
+              }
+            : {}),
+          website: normalizeWebsite(website),
+          websiteLink: normalizeWebsite(website),
           logoUrl: logoPreview || "",
           logo: logoPreview || "",
           bannerUrl: coverPhotoPreview || "",
@@ -249,10 +319,10 @@ export const BusinessInformationView = () => {
         {/* Header */}
         <div className="flex w-full flex-col items-center gap-2 text-center">
           <h1 className="text-3xl font-semibold leading-[48px] text-slate-800 sm:text-4xl">
-            Business Information
+            {text.title}
           </h1>
           <p className="text-base font-normal leading-6 text-gray-500 sm:text-xl">
-            Provide your business details to create your organization profile.
+            {text.subtitle}
           </p>
         </div>
 
@@ -274,44 +344,97 @@ export const BusinessInformationView = () => {
           {/* Company Name */}
           <div className="flex flex-col gap-3">
             <label className="text-base font-medium leading-5 text-slate-800">
-              Company Name
+              {text.name}
             </label>
             <input
               type="text"
               required
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="Enter your company name"
+              placeholder={text.namePlaceholder}
               className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
             />
           </div>
+
+          {/* CQC: organization type + registration number */}
+          {isCqcCompany && (
+            <div className="flex flex-col gap-5 sm:flex-row">
+              <div className="flex-1 flex flex-col gap-3">
+                <label htmlFor="organizationType" className="text-base font-medium leading-5 text-slate-800">
+                  Organization Type <span className="text-red-500">*</span>
+                </label>
+                <select
+                  id="organizationType"
+                  required
+                  value={organizationType}
+                  onChange={(e) => setOrganizationType(e.target.value)}
+                  className={`h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700 cursor-pointer ${organizationType ? "" : "text-gray-400"}`}
+                >
+                  <option value="" disabled>
+                    Select organization type
+                  </option>
+                  {ORGANIZATION_TYPES.map((t) => (
+                    <option key={t.value} value={t.value} className="text-slate-700">
+                      {t.label} — {t.hint}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex-1 flex flex-col gap-3">
+                <label htmlFor="cqcNumber" className="text-base font-medium leading-5 text-slate-800">
+                  CQC Registration Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="cqcNumber"
+                  type="text"
+                  required
+                  value={cqcNumber}
+                  onChange={(e) => setCqcNumber(e.target.value)}
+                  placeholder="CQC ID, e.g. 1-101234567"
+                  className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
+                />
+                <p className="text-xs text-gray-500">
+                  Shown on your CQC registration certificate.{" "}
+                  <a
+                    href={CQC_FIND_NUMBER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-semibold text-cyan-700 hover:underline"
+                  >
+                    Find it on CQC <ExternalLink className="size-3" />
+                  </a>
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Email & Phone Number Row */}
           <div className="flex flex-col gap-5 sm:flex-row">
             <div className="flex-1 flex flex-col gap-3">
               <label className="text-base font-medium leading-5 text-slate-800">
-                Email
+                {text.email}
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
+                placeholder={text.emailPlaceholder}
                 className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
               />
             </div>
 
             <div className="flex-1 flex flex-col gap-3">
               <label className="text-base font-medium leading-5 text-slate-800">
-                Phone Number
+                {text.phone}
               </label>
               <input
                 type="tel"
                 required
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="Enter your phone number"
+                placeholder={text.phonePlaceholder}
                 className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
               />
             </div>
@@ -379,16 +502,36 @@ export const BusinessInformationView = () => {
           {/* Registration Number & Website Row */}
           <div className="flex flex-col gap-5 sm:flex-row">
             <div className="flex-1 flex flex-col gap-3">
-              <label className="text-base font-medium leading-5 text-slate-800">
-                Registration Number
-              </label>
-              <input
-                type="text"
-                value={registrationNumber}
-                onChange={(e) => setRegistrationNumber(e.target.value)}
-                placeholder="Enter your company Reg. No."
-                className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
-              />
+              {isCqcCompany ? (
+                <>
+                  <label htmlFor="postCode" className="text-base font-medium leading-5 text-slate-800">
+                    CQC Registered Postcode <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="postCode"
+                    type="text"
+                    required
+                    value={postCode}
+                    onChange={(e) => setPostCode(e.target.value)}
+                    placeholder="e.g. B61 8DA"
+                    autoComplete="postal-code"
+                    className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700 uppercase placeholder:normal-case"
+                  />
+                </>
+              ) : (
+                <>
+                  <label className="text-base font-medium leading-5 text-slate-800">
+                    Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    value={registrationNumber}
+                    onChange={(e) => setRegistrationNumber(e.target.value)}
+                    placeholder="Enter your company Reg. No."
+                    className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
+                  />
+                </>
+              )}
             </div>
 
             <div className="flex-1 flex flex-col gap-3">
@@ -396,10 +539,12 @@ export const BusinessInformationView = () => {
                 Website
               </label>
               <input
-                type="url"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
-                placeholder="Enter website url"
+                placeholder={WEBSITE_PLACEHOLDER}
                 className="h-14 w-full rounded-lg border border-neutral-400/80 bg-white px-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700"
               />
             </div>
@@ -408,14 +553,14 @@ export const BusinessInformationView = () => {
           {/* Address */}
           <div className="flex flex-col gap-3">
             <label className="text-base font-medium leading-5 text-slate-800">
-              Address
+              {text.address}
             </label>
             <textarea
               rows={3}
               required
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Enter your business address"
+              placeholder={text.addressPlaceholder}
               className="w-full rounded-lg border border-neutral-400/80 bg-white p-4 text-base font-normal text-slate-700 outline-none transition-all placeholder:text-gray-400 focus:border-cyan-700 focus:ring-1 focus:ring-cyan-700 resize-none"
             />
           </div>

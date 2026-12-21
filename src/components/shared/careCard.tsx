@@ -1,10 +1,10 @@
 "use client";
 
-import { MapPin, MessageCircle, ArrowUpRight } from "lucide-react";
+import { MapPin, MessageCircle, ArrowUpRight, Building2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export interface CareCompanyCardProps {
   id?: string;
@@ -17,34 +17,29 @@ export interface CareCompanyCardProps {
   websiteLink?: string;
 }
 
-const DEFAULT_IMAGE =
-  "https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&q=80&w=800";
-
 const Card = ({
   id,
   name,
   location,
   tags = [],
-  image = DEFAULT_IMAGE,
+  image,
   email,
   phoneNumber,
   websiteLink,
 }: CareCompanyCardProps) => {
   const router = useRouter();
-  const [imgSrc, setImgSrc] = useState<string>(image || DEFAULT_IMAGE);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (image) {
-      setImgSrc(image);
-    }
-  }, [image]);
+  // Only real images from the API; no stock/demo fallback.
+  const showImage = Boolean(image) && failedSrc !== image;
+  const initial = name?.trim().charAt(0).toUpperCase() || "";
 
-  const displayTags = tags && tags.length > 0 ? tags.slice(0, 2) : ["Care Provider"];
+  const displayTags = tags && tags.length > 0 ? tags.slice(0, 2) : [];
   const remainingCount = tags && tags.length > 2 ? tags.length - 2 : null;
 
   // Generate URL-friendly slug for service details page
   const slug = encodeURIComponent(name.toLowerCase().replace(/\s+/g, "-"));
-  const detailsUrl = `/services/${slug}`;
+  const detailsUrl = `/services/${id ? encodeURIComponent(id) : slug}`;
 
   const handleContactClick = (e: React.MouseEvent) => {
     const isLoggedIn =
@@ -66,14 +61,26 @@ const Card = ({
     <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0px_4px_6px_0px_rgba(43,110,166,0.10)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0px_12px_24px_0px_rgba(43,110,166,0.18)]">
       {/* Clickable Image Section */}
       <Link href={detailsUrl} className="relative aspect-video w-full overflow-hidden rounded-t-2xl bg-slate-100 block cursor-pointer">
-        <Image
-          src={imgSrc}
-          alt={name}
-          width={400}
-          height={200}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          onError={() => setImgSrc(DEFAULT_IMAGE)}
-        />
+        {showImage ? (
+          <Image
+            src={image as string}
+            alt={name}
+            width={400}
+            height={200}
+            unoptimized={image?.startsWith("data:")}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            onError={() => setFailedSrc(image ?? null)}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-100 to-cyan-50 text-cyan-700/70">
+            {initial ? (
+              <span className="text-5xl font-bold">{initial}</span>
+            ) : (
+              <Building2 className="size-10" />
+            )}
+            <span className="text-xs font-medium text-slate-400">No image available</span>
+          </div>
+        )}
         <div className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-white/90 text-cyan-700 opacity-0 shadow transition-opacity duration-300 group-hover:opacity-100">
           <ArrowUpRight className="size-4" />
         </div>
@@ -90,17 +97,19 @@ const Card = ({
           </Link>
 
           {/* Location */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-1.5 text-zinc-500">
-              <MapPin className="size-4 shrink-0" />
-              <span className="text-sm font-normal leading-4 line-clamp-1">
-                {location || "United Kingdom"}
-              </span>
+          {location && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5 text-zinc-500">
+                <MapPin className="size-4 shrink-0" />
+                <span className="text-sm font-normal leading-4 line-clamp-1">
+                  {location}
+                </span>
+              </div>
             </div>
-
-          </div>
+          )}
 
           {/* Tags */}
+          {displayTags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {displayTags.map((tag, idx) => (
               <span
@@ -117,6 +126,7 @@ const Card = ({
               </span>
             )}
           </div>
+          )}
         </div>
 
         {/* Action Buttons */}

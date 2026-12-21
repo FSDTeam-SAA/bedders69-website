@@ -4,15 +4,6 @@ import CareCompanyCard from "@/components/shared/careCard";
 import { useFeaturedCompanies } from "../../hooks/useHome";
 import { RefreshCw } from "lucide-react";
 
-const REALISTIC_CARE_IMAGES = [
-  "https://images.unsplash.com/photo-1586105251261-72a756497a11?auto=format&fit=crop&q=80&w=800", // Modern residential care home
-  "https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&q=80&w=800", // Compassionate carer with senior
-  "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=800", // Care home senior activity
-  "https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&q=80&w=800", // Consultation & specialist clinic
-  "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&q=80&w=800", // Home care assistant with senior
-  "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&q=80&w=800", // Specialist healthcare center
-];
-
 const FeaturedCompanies = () => {
   const { companies, isLoading, error, refetch } = useFeaturedCompanies({
     limit: 6,
@@ -77,29 +68,25 @@ const FeaturedCompanies = () => {
         {!isLoading && !error && displayList.length > 0 && (
           <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {displayList.map((item: any, index: number) => {
-              const name = item.companyName || item.name || "Care Provider";
+              // Real API data only — no demo fallbacks.
+              const name = item.companyName || item.name || "";
               const location =
                 item.address ||
                 item.location ||
                 item.postCode ||
                 (item.coverageRegions && item.coverageRegions.length > 0
                   ? item.coverageRegions.join(", ")
-                  : "United Kingdom");
+                  : "");
 
-              const tags =
+              const tags: string[] =
                 item.serviceOffered && item.serviceOffered.length > 0
                   ? item.serviceOffered
                   : item.tags && item.tags.length > 0
                   ? item.tags
-                  : ["Care Provider", "Verified"];
+                  : [];
 
-              const rawImage = item.coverPhoto || item.logo || item.image;
-              const image =
-                rawImage &&
-                !rawImage.includes("placehold") &&
-                !rawImage.includes("care-company.jpg")
-                  ? rawImage
-                  : REALISTIC_CARE_IMAGES[index % REALISTIC_CARE_IMAGES.length];
+              const image: string | undefined =
+                item.coverPhoto || item.logo || item.image || undefined;
 
               return (
                 <CareCompanyCard

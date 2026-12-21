@@ -29,6 +29,7 @@ export const UploadDocumentsView = () => {
   const [supportingFiles, setSupportingFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   const cvInputRef = useRef<HTMLInputElement>(null);
   const supportingInputRef = useRef<HTMLInputElement>(null);
@@ -83,31 +84,76 @@ export const UploadDocumentsView = () => {
     );
   };
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  const MAX_BYTES = 10 * 1024 * 1024;
 
-    const docNames = [
-      ...(cvFile ? [{ name: cvFile.name, url: "" }] : []),
-      ...supportingFiles.map((f) => ({ name: f.name, url: "" })),
-    ];
-    if (typeof window !== "undefined" && docNames.length > 0) {
-      try {
-        localStorage.setItem("bedders_uploaded_docs", JSON.stringify(docNames));
-      } catch (err) {}
+  /** Signs in the just-registered account so the upload is saved against it. */
+  const signInRegisteredAccount = async () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("bedders_business_info") || "{}");
+      if (!stored.email || !stored.password) return false;
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: stored.email, password: stored.password }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setUploadError("");
+
+    const files = [...(cvFile ? [cvFile] : []), ...supportingFiles];
+    if (files.length === 0) {
+      setUploadError("Please choose at least one document, or press \"Skip for now\".");
+      return;
+    }
+    if (files.length > 10) {
+      setUploadError("You can upload up to 10 files at a time.");
+      return;
+    }
+    const tooBig = files.find((f) => f.size > MAX_BYTES);
+    if (tooBig) {
+      setUploadError(`${tooBig.name} is larger than 10 MB.`);
+      return;
     }
 
-    const businessEmail = getBusinessEmail();
+    setLoading(true);
+    const send = () => {
+      const form = new FormData();
+      files.forEach((f) => form.append("documents", f));
+      return fetch("/api/profile/verification-documents", { method: "POST", body: form });
+    };
 
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      let res = await send();
+      if (res.status === 401 && (await signInRegisteredAccount())) {
+        res = await send();
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(
+          res.status === 401
+            ? "Please log in to your new account first, then upload your documents from your dashboard."
+            : data?.message || "Upload failed. Please try again."
+        );
+      }
+      localStorage.removeItem("bedders_uploaded_docs");
       setSubmitted(true);
+      const businessEmail = getBusinessEmail();
       setTimeout(() => {
         router.push(
           `/verify-otp?email=${encodeURIComponent(businessEmail)}&type=${accountType}&from=business`
         );
-      }, 800);
-    }, 800);
+      }, 900);
+    } catch (err: any) {
+      setUploadError(err?.message || "Upload failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (isProductSupplierOrServiceProvider) {
@@ -187,7 +233,12 @@ export const UploadDocumentsView = () => {
           {submitted && (
             <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 animate-fade-in">
               <CheckCircle2 className="size-5 shrink-0" />
-              <span>Documents submitted successfully! Redirecting to login...</span>
+              <span>Documents uploaded. Next, verify your email...</span>
+            </div>
+          )}
+          {uploadError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+              {uploadError}
             </div>
           )}
 
@@ -257,7 +308,7 @@ export const UploadDocumentsView = () => {
               ref={supportingInputRef}
               onChange={handleSupportingChange}
               multiple
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
               className="hidden"
             />
             <div

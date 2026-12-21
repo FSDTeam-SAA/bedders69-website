@@ -68,6 +68,10 @@ export async function POST(request: Request) {
     if (address) payload.address = address;
     if (city) payload.city = city;
     if (postCode) payload.postCode = postCode;
+    if (body.cqcRegistrationNumber) {
+      payload.cqcRegistrationNumber = String(body.cqcRegistrationNumber).replace(/\s+/g, "");
+    }
+    if (body.organizationType) payload.organizationType = body.organizationType;
 
     const finalRegNum = registerNumber || registrationNumber;
     if (finalRegNum) {

@@ -14,6 +14,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { useCompanyProfile } from "../hooks/useCompanyProfile";
+import { cqcPublicUrl, organizationTypeLabel } from "@/lib/cqc";
 import createJobApi from "@/features/care-company/create-job/api/createJobApi";
 import { JobItem } from "@/features/care-company/create-job/types/createJob.types";
 
@@ -56,6 +57,7 @@ export default function CompanyProfile() {
   const staff = profile?.staffCount?.trim();
   const locations = profile?.locationsCount?.trim();
   const rating = profile?.cqcRating?.trim();
+  const cqcNumber = profile?.cqcRegistrationNumber?.trim();
   const logo = profile?.logo?.trim();
 
   return (
@@ -148,6 +150,26 @@ export default function CompanyProfile() {
 
                   <ProfileCard title="Other Information">
                     <dl className="w-full space-y-2 text-base leading-5">
+                      <InfoRow label="Type" value={organizationTypeLabel(profile?.organizationType)} />
+                      <div className="flex items-center justify-between gap-6">
+                        <dt className="text-[#667481]">CQC No.</dt>
+                        <dd className="text-right">
+                          {cqcNumber ? (
+                            <a
+                              href={cqcPublicUrl(cqcNumber)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-[#2b6ea6] underline-offset-2 hover:underline"
+                            >
+                              {cqcNumber} ↗
+                            </a>
+                          ) : (
+                            <Link href="/care-company/company-profile/edit" className="text-[#8a98a5] italic hover:underline">
+                              Add CQC number
+                            </Link>
+                          )}
+                        </dd>
+                      </div>
                       <InfoRow label="Staff" value={staff || "Not specified"} isMuted={!staff} />
                       <InfoRow label="Locations" value={locations || "Not specified"} isMuted={!locations} />
                       <InfoRow label="Rating" value={rating || "Not specified"} isMuted={!rating} />

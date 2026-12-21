@@ -13,6 +13,29 @@ export interface MembershipPlan {
   description?: string;
   durationDays?: number;
   usageLimit?: number;
+  duration?: "monthly" | "yearly";
+  jobPostLimit?: number | null;
+}
+
+export interface CurrentMembership {
+  planId: string;
+  title: string;
+  price: number;
+  duration: "monthly" | "yearly" | string;
+  features: string[];
+  jobPostLimit: number | null;
+  renewsAt: string;
+  cancelAtPeriodEnd: boolean;
+  isRecurring: boolean;
+}
+
+export interface JobAllowance {
+  canPost: boolean;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  planTitle: string | null;
+  reason: string;
 }
 
 export interface MembershipPlanApiItem {

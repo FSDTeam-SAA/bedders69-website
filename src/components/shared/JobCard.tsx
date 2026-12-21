@@ -29,7 +29,7 @@ const JobCard = ({
   // First letter of company for avatar
   const initial = company && company.trim().length > 0 ? company.trim()[0].toUpperCase() : "C";
   const slug = encodeURIComponent(title.toLowerCase().replace(/\s+/g, "-"));
-  const jobUrl = `/jobs/${slug}`;
+  const jobUrl = `/jobs/${id ? encodeURIComponent(id) : slug}`;
 
   return (
     <div className="group flex w-full flex-col justify-between gap-4 rounded-2xl bg-white p-5 shadow-[0px_4px_6px_0px_rgba(43,110,166,0.08)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0px_10px_20px_0px_rgba(43,110,166,0.14)]">

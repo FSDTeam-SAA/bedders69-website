@@ -1,10 +1,10 @@
-// import Membership from '@/features/care-company/membership/components/Membership'
-import React from 'react'
+import React, { Suspense } from "react";
+import Membership from "@/features/care-company/membership/components/Membership";
 
-export default function page() {
-    return (
-        <div>
-            {/* <Membership /> */}
-        </div>
-    )
+export default function MembershipPage() {
+  return (
+    <Suspense fallback={null}>
+      <Membership />
+    </Suspense>
+  );
 }

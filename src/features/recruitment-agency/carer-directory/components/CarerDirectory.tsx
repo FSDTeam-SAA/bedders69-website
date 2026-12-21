@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { initialsAvatar } from "@/lib/placeholder";
 import Image from "next/image";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ function mapBackendCarer(item: any): CarerCardData {
     item.image ||
     carerInfo?.profilePicture ||
     carerInfo?.image ||
-    "/images/carer-male.png";
+    initialsAvatar(name);
 
   const location =
     [item.address, item.postCode].filter(Boolean).join(", ") ||

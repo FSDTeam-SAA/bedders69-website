@@ -97,7 +97,6 @@ export const Navbar = () => {
     { href: "/jobs", label: "Jobs", active: pathname.startsWith("/jobs") },
     { href: "/agencies", label: "Agencies", active: pathname.startsWith("/agencies") },
     { href: "/marketplace", label: "Marketplace", active: pathname.startsWith("/marketplace") },
-    { href: "/membership", label: "Membership", active: pathname.startsWith("/membership") },
   ];
 
   const isCartActive = pathname === "/cart";

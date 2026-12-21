@@ -24,8 +24,8 @@ const ACCOUNT_TYPES: AccountTypeOption[] = [
   },
   {
     id: "care_company",
-    title: "Care Company",
-    description: "List your care business and recruit qualified staff",
+    title: "CQC Registered Company",
+    description: "Care companies, care homes and nursing homes registered with CQC",
     iconType: "care_company",
   },
   {

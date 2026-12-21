@@ -8,7 +8,7 @@ const backendUrl =
 export async function GET() {
   try {
     const response = await fetch(
-      `${backendUrl}/membership-plans`,
+      `${backendUrl}/membership-plans?audience=care_company`,
       {
         headers: {
           "Content-Type": "application/json",

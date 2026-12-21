@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Star, ShoppingCart, ArrowLeft, Plus, Minus, Package, CheckCircle2, ShieldCheck, Truck, RefreshCw } from "lucide-react";
+import { NO_IMAGE_PLACEHOLDER } from "@/lib/placeholder";
+import { ShoppingCart, ArrowLeft, Plus, Minus, Package, CheckCircle2, ShieldCheck, Truck, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
@@ -16,7 +17,7 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
   const router = useRouter();
   const [selectedThumbnail, setSelectedThumbnail] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState<"overview" | "specifications" | "reviews">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "specifications">("overview");
 
   const { addToCart } = useCart();
 
@@ -24,13 +25,6 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
   const [listing, setListing] = useState<MarketplaceItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Review Form States
-  const [rating, setRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [review, setReview] = useState("");
-  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   // Cart alert state
   const [showCartSuccess, setShowCartSuccess] = useState(false);
@@ -59,17 +53,6 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
     };
   }, [productId]);
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setReviewSubmitted(true);
-    setTimeout(() => {
-      setName("");
-      setEmail("");
-      setReview("");
-      setRating(0);
-      setReviewSubmitted(false);
-    }, 3000);
-  };
 
   const handleAddToCart = () => {
     if (!listing) return;
@@ -85,9 +68,8 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
         id: listing.id,
         title: listing.title,
         price: priceStr,
-        rating: "4.9",
         category: listing.category,
-        seller: listing.sellerUserId?.fullName || "Verified Care Supplier",
+        seller: listing.sellerUserId?.fullName || "Care Supplier",
         imageBg: "bg-gradient-to-tr from-sky-400 to-indigo-500",
         imageUrl: listing.photos && listing.photos.length > 0 ? listing.photos[0] : undefined,
       },
@@ -152,34 +134,21 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
         })}`
       : "£199";
 
-  const sellerName = listing.sellerUserId?.fullName || "Verified Care Supplier";
+  const sellerName = listing.sellerUserId?.fullName || "Care Supplier";
   const sku = `SKU #${listing.id.slice(-6).toUpperCase()}`;
   const images =
     listing.photos && listing.photos.length > 0
       ? listing.photos
-      : [
-          "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=600",
-          "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&q=80&w=600",
-        ];
+      : [NO_IMAGE_PLACEHOLDER];
 
-  const features = [
-    "Certified for UK Healthcare & Care Home Standards",
-    "Manufactured with premium medical-grade materials",
-    "Engineered for maximum patient comfort, safety, and hygiene",
-    "Fully inspected and vetted before dispatch",
-    "12-Month UK Manufacturer Warranty Included",
-    "Dedicated technical assistance and customer support",
-  ];
-
+  // Only facts the seller entered — no invented certifications or warranties.
   const specs: Record<string, string> = {
     "Product Category": listing.category,
     "Price & Currency": `${priceFormatted} (${listing.currency || "GBP"})`,
     "Supplier / Seller": sellerName,
-    "Dispatched From": listing.city ? `${listing.city}, UK` : "United Kingdom",
-    "Postcode Area": listing.postCode || "UK Nationwide",
-    Availability: listing.isAvailable !== false ? "In Stock (Fast UK Delivery)" : "Available on Request",
-    "Condition": "Brand New / Certified Medical",
-    Warranty: "1 Year Full Warranty",
+    ...(listing.city ? { "Dispatched From": `${listing.city}, UK` } : {}),
+    ...(listing.postCode ? { "Postcode Area": listing.postCode } : {}),
+    Availability: listing.isAvailable !== false ? "Available" : "Currently unavailable",
   };
 
   return (
@@ -262,15 +231,6 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
                 <span className="text-3xl font-bold text-emerald-700">
                   {priceFormatted}
                 </span>
-                {/* <div className="flex items-center gap-1.5 text-sm">
-                  <div className="flex text-amber-400">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className="size-4 fill-current" />
-                    ))}
-                  </div>
-                  <span className="font-bold text-slate-700">4.9</span>
-                  <span className="text-slate-400">(42 customer reviews)</span>
-                </div> */}
               </div>
 
               {/* Description */}
@@ -338,10 +298,10 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
           </div>
         </div>
 
-        {/* Tabbed Info Section (Overview, Specs, Reviews) */}
+        {/* Tabbed Info Section (Overview, Specs) */}
         <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-6">
           <div className="flex border-b border-slate-100 gap-8 text-sm font-bold">
-            {(["overview", "specifications", "reviews"] as const).map((tab) => (
+            {(["overview", "specifications"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -358,21 +318,9 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
 
           {activeTab === "overview" && (
             <div className="flex flex-col gap-6 text-sm text-slate-600 leading-relaxed">
-              <p>
-                {listing.description ||
-                  `The ${listing.title} is designed for optimal performance, durability, and safety across UK care homes, supported living, and home care settings.`}
+              <p className="whitespace-pre-line">
+                {listing.description || "The seller has not added a description yet."}
               </p>
-              <div>
-                <h3 className="text-base font-bold text-[#1B2C54] mb-3">Key Features:</h3>
-                <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {features.map((feat, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="size-4.5 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
             </div>
           )}
 
@@ -390,57 +338,6 @@ export const ProductDetailsView = ({ productId }: ProductDetailsViewProps) => {
             </div>
           )}
 
-          {activeTab === "reviews" && (
-            <div className="flex flex-col gap-6">
-              <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4 max-w-xl">
-                <h4 className="text-sm font-bold text-[#1B2C54]">Leave a Customer Review</h4>
-                <div className="flex items-center gap-1 text-amber-400 cursor-pointer">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star
-                      key={star}
-                      onMouseEnter={() => setHoverRating(star)}
-                      onMouseLeave={() => setHoverRating(0)}
-                      onClick={() => setRating(star)}
-                      className={`size-6 ${
-                        (hoverRating || rating) >= star ? "fill-current" : "text-slate-200"
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  placeholder="Your Name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700"
-                  required
-                />
-                <input
-                  type="email"
-                  placeholder="Your Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700"
-                  required
-                />
-                <textarea
-                  rows={3}
-                  placeholder="Your Review"
-                  value={review}
-                  onChange={(e) => setReview(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700"
-                  required
-                />
-                <button
-                  type="submit"
-                  className="w-40 bg-[#2D6A9F] hover:bg-[#20527F] text-white py-2.5 rounded-xl text-xs font-bold transition shadow-sm"
-                >
-                  Submit Review
-                </button>
-              </form>
-            </div>
-          )}
         </div>
       </div>
 
