@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,21 +14,8 @@ import {
   X,
   ChevronDown,
   ArrowUpRight,
-  Loader2,
-  UserCheck,
-  MapPin,
 } from "lucide-react";
 import homeApi from "../../api/homeApi";
-
-interface SearchResultItem {
-  id: string;
-  title: string;
-  subtitle?: string;
-  location?: string;
-  category: "care" | "agency" | "jobs" | "products" | "carers";
-  href: string;
-  tag?: string;
-}
 
 interface MemberAvatar {
   name: string;
@@ -40,8 +27,6 @@ const Banner = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
   // Dynamic community members & stats
   const [communityStats, setCommunityStats] = useState<{
@@ -50,14 +35,6 @@ const Banner = () => {
     avatars: [],
   });
 
-  // Categorized search results
-  const [careResults, setCareResults] = useState<SearchResultItem[]>([]);
-  const [agencyResults, setAgencyResults] = useState<SearchResultItem[]>([]);
-  const [jobResults, setJobResults] = useState<SearchResultItem[]>([]);
-  const [productResults, setProductResults] = useState<SearchResultItem[]>([]);
-  const [carerResults, setCarerResults] = useState<SearchResultItem[]>([]);
-
-  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Fetch carer avatars for the hero community section.
@@ -90,206 +67,8 @@ const Banner = () => {
     };
   }, []);
 
-  // Close dropdown on click outside or Escape
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setIsDropdownOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsDropdownOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
-
-  // Debounced search logic
-  const performSearch = useCallback(
-    async (query: string, category: string) => {
-      const q = query.toLowerCase().trim();
-      if (!q) {
-        setCareResults([]);
-        setAgencyResults([]);
-        setJobResults([]);
-        setProductResults([]);
-        setIsLoading(false);
-        return;
-      }
-
-      setIsLoading(true);
-
-      const fetchCare = category === "" || category === "care";
-      const fetchAgency = category === "" || category === "agency";
-      const fetchJobs = category === "" || category === "jobs";
-      const fetchProducts = category === "" || category === "products";
-      const fetchCarers = category === "" || category === "carers";
-
-      // 1. Care Companies (Services)
-      let foundCare: SearchResultItem[] = [];
-      if (fetchCare) {
-        try {
-          const res = await homeApi.getFeaturedCareCompanies({
-            search: q,
-            limit: 4,
-          });
-          if (res?.data && res.data.length > 0) {
-            foundCare = res.data.map((c) => ({
-              id: c.id,
-              title: c.companyName,
-              subtitle: c.serviceOffered?.[0] || "Care Provider",
-              location: c.address || c.postCode || "United Kingdom",
-              category: "care",
-              href: `/services/${encodeURIComponent(
-                c.companyName.toLowerCase().replace(/\s+/g, "-")
-              )}`,
-              tag: "Care Provider",
-            }));
-          }
-        } catch {
-          // The dropdown intentionally shows no results when the API is unavailable.
-        }
-      }
-
-      // 2. Care Agencies
-      let foundAgencies: SearchResultItem[] = [];
-      if (fetchAgency) {
-        try {
-          const res = await homeApi.getFeaturedAgencies({
-            search: q,
-            limit: 4,
-          });
-          if (res?.data && res.data.length > 0) {
-            foundAgencies = res.data.map((a) => ({
-              id: a.id,
-              title: a.organizationName,
-              subtitle: a.services?.[0] || "Recruitment Agency",
-              location: a.address || a.city || a.postCode || "United Kingdom",
-              category: "agency",
-              href: `/agencies?search=${encodeURIComponent(a.organizationName)}`,
-              tag: "Agency",
-            }));
-          }
-        } catch {
-          // The dropdown intentionally shows no results when the API is unavailable.
-        }
-      }
-
-      // 3. Jobs
-      let foundJobs: SearchResultItem[] = [];
-      if (fetchJobs) {
-        try {
-          const res = await homeApi.getLatestJobs({ search: q, limit: 4 });
-          if (res?.data && res.data.length > 0) {
-            foundJobs = res.data.map((j) => ({
-              id: j.id,
-              title: j.title,
-              subtitle: j.organization?.name || "Care Vacancy",
-              location: j.city || j.location || j.postCode || "UK",
-              category: "jobs",
-              href: `/jobs/${encodeURIComponent(
-                j.title.toLowerCase().replace(/\s+/g, "-")
-              )}`,
-              tag: "Job Vacancy",
-            }));
-          }
-        } catch {
-          // Ignore
-        }
-      }
-
-      // 4. Products (Marketplace)
-      let foundProducts: SearchResultItem[] = [];
-      if (fetchProducts) {
-        try {
-          const res = await homeApi.getMarketplaceListings({
-            search: q,
-            limit: 4,
-          });
-          if (res?.data && res.data.length > 0) {
-            foundProducts = res.data.map((p) => ({
-              id: p.id,
-              title: p.title,
-              subtitle: p.category || "Care Product",
-              location: p.price ? `£${p.price}` : undefined,
-              category: "products",
-              href: `/marketplace/${encodeURIComponent(
-                p.title.toLowerCase().replace(/\s+/g, "-")
-              )}`,
-              tag: "Product",
-            }));
-          }
-        } catch {
-          // The dropdown intentionally shows no results when the API is unavailable.
-        }
-      }
-
-      // 5. Carers
-      let foundCarers: SearchResultItem[] = [];
-      if (fetchCarers) {
-        try {
-          const res = await homeApi.getCarers({ search: q, limit: 4 });
-          if (res?.data && res.data.length > 0) {
-            foundCarers = res.data.map((c) => ({
-              id: c.id,
-              title: c.careName,
-              subtitle: c.specialisms?.[0] || "Independent Carer",
-              location: c.address || c.postCode || "UK",
-              category: "carers",
-              href: `/find-care/${encodeURIComponent(
-                c.careName.toLowerCase().replace(/\s+/g, "-")
-              )}`,
-              tag: "Carer",
-            }));
-          }
-        } catch {
-          // Ignore
-        }
-      }
-
-      setCareResults(foundCare);
-      setAgencyResults(foundAgencies);
-      setJobResults(foundJobs);
-      setProductResults(foundProducts);
-      setCarerResults(foundCarers);
-      setIsLoading(false);
-    },
-    []
-  );
-
-  // Debounce search input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (searchQuery.trim().length >= 2) {
-        performSearch(searchQuery, selectedCategory);
-        return;
-      }
-
-      setCareResults([]);
-      setAgencyResults([]);
-      setJobResults([]);
-      setProductResults([]);
-      setCarerResults([]);
-      setIsLoading(false);
-    }, searchQuery.trim().length >= 2 ? 250 : 0);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery, selectedCategory, performSearch]);
-
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setIsDropdownOpen(false);
 
     const queryParam = searchQuery.trim()
       ? `?search=${encodeURIComponent(searchQuery.trim())}`
@@ -297,7 +76,7 @@ const Banner = () => {
 
     switch (selectedCategory) {
       case "care":
-        router.push(`/services${queryParam}`);
+        router.push(`/services${queryParam}${queryParam ? "&" : "?"}lookingFor=care`);
         break;
       case "agency":
         router.push(`/agencies${queryParam}`);
@@ -317,15 +96,6 @@ const Banner = () => {
         break;
     }
   };
-
-  const totalResultsCount =
-    careResults.length +
-    agencyResults.length +
-    jobResults.length +
-    productResults.length +
-    carerResults.length;
-
-  const hasAnyQuery = searchQuery.trim().length >= 2;
 
   return (
     <section className="relative overflow-hidden bg-white">
@@ -359,7 +129,6 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
 
           {/* Search Card Container */}
           <div
-            ref={containerRef}
             className="relative w-full rounded-2xl bg-[#1e3a5f]/85 px-4 py-5 shadow-[0_24px_48px_rgba(14,35,66,0.22)] outline outline-1 outline-blue-900/40 backdrop-blur-md sm:px-6 sm:py-6 lg:px-8 lg:py-8 font-['Wix_Madefor_Text']"
           >
             <form
@@ -376,16 +145,9 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
                     ref={inputRef}
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setIsDropdownOpen(true);
-                    }}
-                    onFocus={() => {
-                      if (searchQuery.trim().length >= 2) {
-                        setIsDropdownOpen(true);
-                      }
-                    }}
+                    onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Enter postcode or name"
+                    autoComplete="off"
                     className="h-14 w-full rounded-lg bg-white pl-5 pr-10 text-base text-neutral-800 outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-cyan-400 transition-all shadow-inner"
                   />
                   {searchQuery && (
@@ -393,7 +155,6 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
                       type="button"
                       onClick={() => {
                         setSearchQuery("");
-                        setIsDropdownOpen(false);
                         inputRef.current?.focus();
                       }}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
@@ -413,16 +174,11 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
                 <div className="relative">
                   <select
                     value={selectedCategory}
-                    onChange={(e) => {
-                      setSelectedCategory(e.target.value);
-                      if (searchQuery.trim().length >= 2) {
-                        setIsDropdownOpen(true);
-                      }
-                    }}
+                    onChange={(e) => setSelectedCategory(e.target.value)}
                     className="h-14 w-full appearance-none rounded-lg bg-white pl-5 pr-10 text-base font-medium text-neutral-700 outline-none focus:ring-2 focus:ring-cyan-400 transition-all cursor-pointer shadow-inner"
                   >
                     <option value="">Select what you need</option>
-                    <option value="care">Care</option>
+                    <option value="care">Care Companies</option>
                     <option value="agency">Care Agencies</option>
                     <option value="products">Products</option>
                     <option value="jobs">Jobs</option>
@@ -437,14 +193,8 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
                 type="submit"
                 className="h-14 w-full rounded-lg bg-green-700 px-6 text-base font-semibold text-white shadow-md transition-all hover:bg-green-800 active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isLoading ? (
-                  <Loader2 className="size-5 animate-spin" />
-                ) : (
-                  <>
-                    <Search className="size-5" />
-                    <span>Search Now</span>
-                  </>
-                )}
+                <Search className="size-5" />
+                <span>Search Now</span>
               </button>
             </form>
 
@@ -455,173 +205,6 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
                 Carers can only be searched by someone registered
               </p>
             </div>
-
-            {/* LIVE SEARCH RESULTS DROPDOWN */}
-            {isDropdownOpen && hasAnyQuery && (
-              <div className="absolute left-0 right-0 top-full mt-3 z-50 rounded-2xl bg-white p-4 shadow-[0_20px_50px_rgba(0,0,0,0.25)] border border-slate-100 max-h-[460px] overflow-y-auto animate-fade-in font-['Wix_Madefor_Text']">
-                {/* Header Summary Bar */}
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
-                  <div className="flex items-center gap-2">
-                    <Search className="size-4 text-cyan-700" />
-                    <span className="text-sm font-bold text-slate-800">
-                      Results for &ldquo;{searchQuery}&rdquo;
-                    </span>
-                    {selectedCategory && (
-                      <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 text-xs font-semibold text-cyan-700 capitalize">
-                        {selectedCategory === "care"
-                          ? "Care"
-                          : selectedCategory === "agency"
-                          ? "Care Agencies"
-                          : selectedCategory === "carers"
-                          ? "Carers"
-                          : selectedCategory}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {isLoading ? (
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                        <Loader2 className="size-3.5 animate-spin text-cyan-700" />
-                        <span>Searching...</span>
-                      </div>
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-400">
-                        {totalResultsCount} found
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setIsDropdownOpen(false)}
-                      className="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Empty State */}
-                {!isLoading && totalResultsCount === 0 && (
-                  <div className="py-8 text-center flex flex-col items-center gap-2">
-                    <Search className="size-8 text-slate-300" />
-                    <p className="text-sm font-semibold text-slate-700">
-                      No matching results found
-                    </p>
-                    <p className="text-xs text-slate-400 max-w-sm">
-                      We couldn&apos;t find any records matching &ldquo;
-                      {searchQuery}&rdquo;. Try searching with another postcode
-                      or name.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleSearchSubmit}
-                      className="mt-2 text-xs font-bold text-cyan-700 hover:underline flex items-center gap-1"
-                    >
-                      Search all directory records anyway
-                      <ArrowUpRight className="size-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                {/* CATEGORY RESULTS LIST */}
-                <div className="space-y-4">
-                  {/* 1. Care Companies */}
-                  {careResults.length > 0 && (
-                    <ResultsGroup
-                      title="Care Providers & Facilities"
-                      icon={SearchCheck}
-                      iconColor="text-cyan-700"
-                      bgColor="bg-cyan-50"
-                      viewAllHref={`/services?search=${encodeURIComponent(
-                        searchQuery
-                      )}`}
-                      onSelect={() => setIsDropdownOpen(false)}
-                      items={careResults}
-                    />
-                  )}
-
-                  {/* 2. Care Agencies */}
-                  {agencyResults.length > 0 && (
-                    <ResultsGroup
-                      title="Care Recruitment Agencies"
-                      icon={Building2}
-                      iconColor="text-emerald-700"
-                      bgColor="bg-emerald-50"
-                      viewAllHref={`/agencies?search=${encodeURIComponent(
-                        searchQuery
-                      )}`}
-                      onSelect={() => setIsDropdownOpen(false)}
-                      items={agencyResults}
-                    />
-                  )}
-
-                  {/* 3. Jobs */}
-                  {jobResults.length > 0 && (
-                    <ResultsGroup
-                      title="Care Vacancies & Jobs"
-                      icon={BriefcaseBusiness}
-                      iconColor="text-amber-700"
-                      bgColor="bg-amber-50"
-                      viewAllHref={`/jobs?search=${encodeURIComponent(
-                        searchQuery
-                      )}`}
-                      onSelect={() => setIsDropdownOpen(false)}
-                      items={jobResults}
-                    />
-                  )}
-
-                  {/* 4. Products */}
-                  {productResults.length > 0 && (
-                    <ResultsGroup
-                      title="Care Marketplace Products"
-                      icon={ShoppingBag}
-                      iconColor="text-purple-700"
-                      bgColor="bg-purple-50"
-                      viewAllHref={`/marketplace?search=${encodeURIComponent(
-                        searchQuery
-                      )}`}
-                      onSelect={() => setIsDropdownOpen(false)}
-                      items={productResults}
-                    />
-                  )}
-
-                  {/* 5. Carers */}
-                  {carerResults.length > 0 && (
-                    <ResultsGroup
-                      title="Carers"
-                      icon={UserCheck}
-                      iconColor="text-blue-700"
-                      bgColor="bg-blue-50"
-                      viewAllHref={`/find-care?search=${encodeURIComponent(
-                        searchQuery
-                      )}`}
-                      onSelect={() => setIsDropdownOpen(false)}
-                      items={carerResults}
-                    />
-                  )}
-                </div>
-
-                {/* Bottom Action Footer */}
-                {totalResultsCount > 0 && (
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xs text-slate-400">
-                      Press{" "}
-                      <kbd className="px-1.5 py-0.5 text-[10px] bg-slate-100 border rounded font-mono">
-                        Enter
-                      </kbd>{" "}
-                      to view full results
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleSearchSubmit}
-                      className="px-4 py-2 bg-[#1e3a5f] hover:bg-[#152a45] text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm"
-                    >
-                      <span>Explore all results</span>
-                      <ArrowUpRight className="size-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Quicklinks */}
@@ -721,86 +304,6 @@ A Centralised Hub for the UK care industry connecting care companies, agencies, 
         </div>
       </div>
     </section>
-  );
-};
-
-const ResultsGroup = ({
-  title,
-  icon: Icon,
-  iconColor,
-  bgColor,
-  viewAllHref,
-  items,
-  onSelect,
-}: {
-  title: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconColor: string;
-  bgColor: string;
-  viewAllHref: string;
-  items: SearchResultItem[];
-  onSelect: () => void;
-}) => {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5">
-          <div className={`p-1 rounded-md ${bgColor}`}>
-            <Icon className={`size-3.5 ${iconColor}`} />
-          </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            {title} ({items.length})
-          </span>
-        </div>
-        <Link
-          href={viewAllHref}
-          onClick={onSelect}
-          className="text-xs font-semibold text-cyan-700 hover:text-cyan-800 hover:underline flex items-center gap-1"
-        >
-          View all
-          <ArrowUpRight className="size-3" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {items.map((item) => (
-          <Link
-            key={item.id}
-            href={item.href}
-            onClick={onSelect}
-            className="group flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-cyan-600/30 hover:bg-slate-50/70 transition-all text-left"
-          >
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold text-slate-800 line-clamp-1 group-hover:text-cyan-700 transition-colors">
-                  {item.title}
-                </span>
-                {item.tag && (
-                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.2 text-[9px] font-bold text-slate-500 uppercase">
-                    {item.tag}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
-                {item.subtitle && (
-                  <span className="truncate">{item.subtitle}</span>
-                )}
-                {item.location && (
-                  <>
-                    <span>•</span>
-                    <span className="flex items-center gap-0.5 truncate">
-                      <MapPin className="size-3 text-slate-400 shrink-0" />
-                      {item.location}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-            <ArrowUpRight className="size-4 text-slate-300 group-hover:text-cyan-700 group-hover:translate-x-0.5 transition-all shrink-0 mt-0.5" />
-          </Link>
-        ))}
-      </div>
-    </div>
   );
 };
 

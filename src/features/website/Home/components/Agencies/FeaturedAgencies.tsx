@@ -4,15 +4,6 @@ import CareCompanyCard from "@/components/shared/careCard";
 import { useFeaturedAgencies } from "../../hooks/useHome";
 import { RefreshCw } from "lucide-react";
 
-const REALISTIC_AGENCY_IMAGES = [
-  "https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&q=80&w=800", // Healthcare staffing agency team
-  "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&q=80&w=800", // Staffing recruitment meeting
-  "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&q=80&w=800", // Healthcare agency workplace
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=800", // Recruitment director
-  "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=800", // Nurse recruitment manager
-  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&q=80&w=800", // Healthcare staffing consultation
-];
-
 const FeaturedAgencies = () => {
   const { agencies, isLoading, error, refetch } = useFeaturedAgencies({
     limit: 6,
@@ -77,26 +68,22 @@ const FeaturedAgencies = () => {
         {!isLoading && !error && displayList.length > 0 && (
           <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {displayList.map((item: any, index: number) => {
-              const name = item.organizationName || item.name || "Care Agency";
+              // Real API data only — no demo fallbacks.
+              const name = item.organizationName || item.name || "";
               const location =
-                [item.city, item.address, item.postCode].filter(Boolean).join(", ") ||
+                [...new Set([item.city, item.address, item.postCode].filter(Boolean))].join(", ") ||
                 item.location ||
-                "United Kingdom";
+                "";
 
-              const tags =
+              const tags: string[] =
                 item.services && item.services.length > 0
                   ? item.services
                   : item.tags && item.tags.length > 0
                   ? item.tags
-                  : ["Healthcare Staffing", "Nurse Recruitment"];
+                  : [];
 
-              const rawImage = item.coverPhoto || item.logo || item.image;
-              const image =
-                rawImage &&
-                !rawImage.includes("placehold") &&
-                !rawImage.includes("agency_banner.jpg")
-                  ? rawImage
-                  : REALISTIC_AGENCY_IMAGES[index % REALISTIC_AGENCY_IMAGES.length];
+              const image: string | undefined =
+                item.coverPhoto || item.logo || item.image || undefined;
 
               return (
                 <CareCompanyCard

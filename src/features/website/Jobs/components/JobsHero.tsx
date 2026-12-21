@@ -44,7 +44,7 @@ export const JobsHero = ({
               Care Job Board
             </h1>
             <p className="text-sm md:text-base text-white/85 font-normal leading-relaxed max-w-2xl mx-auto font-['Wix_Madefor_Text']">
-              Browse 240+ care sector vacancies across the UK. Discover trusted care products and medical equipment from verified suppliers across the UK.
+              Browse care sector vacancies posted by care providers across the UK, and apply in a few minutes.
             </p>
           </div>
 

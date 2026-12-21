@@ -21,13 +21,7 @@ import {
 import findCareApi from "../api/findCareApi";
 import savedCarersApi from "@/features/care-company/saved-carers/api/savedCarersApi";
 import { CarerItem } from "../types/findCare.types";
-
-const fallbackCarerImages = [
-  "https://images.unsplash.com/photo-1594824813681-364e2d31298c?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80",
-];
+import { carerExperienceYears, carerInitial, carerLocation, carerSkills } from "../utils/carer";
 
 export const CarerDetailView = () => {
   const params = useParams();
@@ -106,7 +100,8 @@ export const CarerDetailView = () => {
               encodeURIComponent(c.careName.toLowerCase().replace(/\s+/g, "-")) === id
           );
 
-          const targetCarer = matched || (res.data.length > 0 ? res.data[0] : null);
+          // No match means "Carer Not Found" — never show someone else's profile.
+          const targetCarer = matched || null;
           if (targetCarer) {
             setCarer(targetCarer);
 
@@ -212,20 +207,13 @@ export const CarerDetailView = () => {
   }
 
   const name = carer.careName;
-  const location =
-    carer.address || (carer.postCode ? `UK (${carer.postCode})` : "London, UK");
-  const expYears = carer.yearsOfExperience || 5;
-  const skillsList =
-    carer.skills && carer.skills.length > 0
-      ? carer.skills
-      : carer.specialisms && carer.specialisms.length > 0
-      ? carer.specialisms
-      : ["Personal Care", "Companionship", "Dementia Care"];
-  const image =
-    carer.profilePicture || fallbackCarerImages[0];
-  const bio =
-    carer.professionalSummary ||
-    `${name} is a dedicated and qualified care professional with ${expYears}+ years of experience providing person-centred assistance, dignity, and companionship to vulnerable adults and seniors.`;
+  // Only data saved on the carer profile; empty fields are hidden below.
+  const location = carerLocation(carer);
+  const expYears = carerExperienceYears(carer);
+  const skillsList = carerSkills(carer);
+  const image = carer.profilePicture?.trim() || "";
+  const bio = carer.professionalSummary?.trim() || "";
+  const hasDbs = Boolean(carer.hasDbsCertificate);
 
   const cleanPhone = carer.phoneNumber
     ? carer.phoneNumber.replace(/[^0-9]/g, "")
@@ -265,13 +253,11 @@ export const CarerDetailView = () => {
           location,
           bio,
           skills: skillsList,
-          experience: `${expYears} Years`,
-          verified: "DBS Verified",
-          rate: carer.hourlyRate || "£18/hr",
+          experience: expYears ? `${expYears} Years` : "",
+          verified: hasDbs ? "DBS Certificate" : "",
+          rate: carer.hourlyRate || "",
           available: carer.isAvailable !== false,
           image,
-          rating: 4.9,
-          reviews: 12,
         });
         setIsSaved(true);
         showToast("Carer saved to your Care Company dashboard!");
@@ -310,7 +296,7 @@ export const CarerDetailView = () => {
             {name}
           </h1>
           <p className="text-sm md:text-base text-white/85 font-normal leading-relaxed max-w-2xl mx-auto">
-            Verified Professional Carer · Dedicated & Compassionate Care Support
+            Independent Carer{location ? ` · ${location}` : ""}
           </p>
         </div>
       </section>
@@ -324,11 +310,17 @@ export const CarerDetailView = () => {
             <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row gap-6 items-center sm:items-start">
               {/* Profile Image */}
               <div className="size-32 rounded-2xl overflow-hidden bg-slate-50 shrink-0 border border-slate-100 shadow-sm">
-                <img
-                  src={image}
-                  alt={name}
-                  className="w-full h-full object-cover object-top"
-                />
+                {image ? (
+                  <img
+                    src={image}
+                    alt={name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-cyan-50 text-5xl font-bold text-cyan-700/70">
+                    {carerInitial(name)}
+                  </div>
+                )}
               </div>
 
               {/* Text Info */}
@@ -343,48 +335,63 @@ export const CarerDetailView = () => {
                     <span className="bg-[#E5F2FC] text-[#0A66C2] text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
                       Independent Carer
                     </span>
-                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                      DBS Verified
-                    </span>
+                    {hasDbs && (
+                      <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider">
+                        DBS Certificate
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Location */}
-                <div className="flex flex-wrap justify-center sm:justify-start items-center gap-4 text-slate-500 text-sm mt-1">
-                  <div className="flex items-center gap-1 font-semibold">
-                    <MapPin className="size-4 text-slate-400" />
-                    <span>{location}</span>
+                {location && (
+                  <div className="flex flex-wrap justify-center sm:justify-start items-center gap-4 text-slate-500 text-sm mt-1">
+                    <div className="flex items-center gap-1 font-semibold">
+                      <MapPin className="size-4 text-slate-400" />
+                      <span>{location}</span>
+                    </div>
                   </div>
-
-                  <span className="hidden sm:inline text-slate-200">•</span>
-                </div>
+                )}
 
                 {/* Extra Stats */}
                 <div className="flex flex-wrap justify-center sm:justify-start items-center gap-4 text-slate-500 text-sm mt-2 border-t border-slate-100 pt-3">
-                  <div className="flex items-center gap-1.5 font-medium">
-                    <Award className="size-4 text-[#0A66C2]" />
-                    <span>{expYears} Years Experience</span>
-                  </div>
-                  <span className="hidden sm:inline text-slate-200">•</span>
-                  <div className="flex items-center gap-1.5 font-bold text-emerald-700">
-                    <CheckCircle className="size-4 text-emerald-600" />
-                    <span>{carer.isAvailable !== false ? "Available Immediately" : "On Assignment"}</span>
-                  </div>
+                  {expYears > 0 && (
+                    <>
+                      <div className="flex items-center gap-1.5 font-medium">
+                        <Award className="size-4 text-[#0A66C2]" />
+                        <span>{expYears} Years Experience</span>
+                      </div>
+                      <span className="hidden sm:inline text-slate-200">•</span>
+                    </>
+                  )}
+                  {carer.isAvailable !== false ? (
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-700">
+                      <CheckCircle className="size-4 text-emerald-600" />
+                      <span>Available</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 font-semibold text-slate-500">
+                      <span>Not currently available</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* About Card */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
-              <h3 className="text-lg font-bold text-slate-800">
-                About {name}
-              </h3>
-              <p className="text-slate-600 leading-relaxed text-sm md:text-base font-normal">
-                {bio}
-              </p>
-            </div>
+            {bio && (
+              <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
+                <h3 className="text-lg font-bold text-slate-800">
+                  About {name}
+                </h3>
+                <p className="text-slate-600 leading-relaxed text-sm md:text-base font-normal whitespace-pre-line">
+                  {bio}
+                </p>
+              </div>
+            )}
 
             {/* Skills & Specialisms Card */}
+            {skillsList.length > 0 && (
             <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
               <h3 className="text-lg font-bold text-slate-800">
                 Skills & Specialisms
@@ -400,30 +407,20 @@ export const CarerDetailView = () => {
                 ))}
               </div>
             </div>
+            )}
 
             {/* Availability Card */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
-              <h3 className="text-lg font-bold text-slate-800">
-                Availability & Shifts
-              </h3>
-              <div className="flex gap-3 items-start text-slate-600 text-sm md:text-base">
-                <Calendar className="size-5 text-[#0A66C2] shrink-0 mt-0.5" />
-                <p className="leading-relaxed">
-                  {carer.shifts || "Day Shifts · Night Shifts · Flexible Hours · Emergency On-Call"}
-                </p>
+            {carer.shifts && (
+              <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
+                <h3 className="text-lg font-bold text-slate-800">
+                  Availability & Shifts
+                </h3>
+                <div className="flex gap-3 items-start text-slate-600 text-sm md:text-base">
+                  <Calendar className="size-5 text-[#0A66C2] shrink-0 mt-0.5" />
+                  <p className="leading-relaxed">{carer.shifts}</p>
+                </div>
               </div>
-            </div>
-
-            {/* Service Area Card */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-8 shadow-sm flex flex-col gap-3">
-              <h3 className="text-lg font-bold text-slate-800">
-                Service Area
-              </h3>
-              <div className="flex gap-3 items-center text-slate-600 text-sm md:text-base">
-                <MapPin className="size-5 text-[#0A66C2] shrink-0" />
-                <span>{location} and surrounding areas</span>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Right Column: Sticky Contact Sidebar */}
@@ -510,16 +507,18 @@ export const CarerDetailView = () => {
               )}
             </div>
 
-            {/* Verification info badge */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col gap-2">
-              <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
-                <CheckCircle className="size-4 text-emerald-600" />
-                Verified & Background Checked
-              </span>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Identity, Right to Work in the UK, and Enhanced DBS checks have been verified.
-              </p>
-            </div>
+            {/* DBS info — only when the carer uploaded a certificate */}
+            {hasDbs && (
+              <div className="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm flex flex-col gap-2">
+                <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle className="size-4 text-emerald-600" />
+                  DBS Certificate Provided
+                </span>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  This carer has uploaded a DBS certificate to their profile.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>

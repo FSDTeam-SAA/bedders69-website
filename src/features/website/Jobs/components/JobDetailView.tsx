@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { applyToJob } from "../api/applyToJob";
 import { useParams, useRouter } from "next/navigation";
 import {
   Briefcase,
@@ -48,6 +49,7 @@ export const JobDetailView = () => {
   const [startDate, setStartDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [applyError, setApplyError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -64,11 +66,8 @@ export const JobDetailView = () => {
               j.title.toLowerCase().replace(/\s+/g, "-") === decodedSlug ||
               encodeURIComponent(j.title.toLowerCase().replace(/\s+/g, "-")) === rawId
           );
-          if (found) {
-            setJob(found);
-          } else if (res.data.length > 0) {
-            setJob(res.data[0]);
-          }
+          // Never show a different job when this one is gone.
+          setJob(found || null);
         }
       } catch (err) {
         console.error("Error loading job details:", err);
@@ -106,11 +105,23 @@ export const JobDetailView = () => {
       return;
     }
 
+    if (!job?.id) return;
+    setApplyError("");
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    const result = await applyToJob(job.id, {
+      cv: cvFile,
+      coverLetter,
+      expectedSalary,
+      availableFrom: startDate,
+    });
+    setIsSubmitting(false);
+    if (result.ok) {
       setIsSubmitted(true);
-    }, 1200);
+    } else if (result.status === 401) {
+      router.push(`/login?redirect=/jobs/${encodeURIComponent(rawId)}&reason=job_apply`);
+    } else {
+      setApplyError(result.message);
+    }
   };
 
   if (isLoading) {
@@ -158,7 +169,7 @@ export const JobDetailView = () => {
   }
 
   const title = job.title;
-  const companyName = job.organization?.name || "Verified Care Provider";
+  const companyName = job.organization?.name || "Care provider";
   const location =
     job.city || job.location || (job.postCode ? `UK (${job.postCode})` : "United Kingdom");
   const jobType = formatJobType(job.jobType);
@@ -172,9 +183,9 @@ export const JobDetailView = () => {
   const skills =
     job.requiredSkills && job.requiredSkills.length > 0
       ? job.requiredSkills
-      : ["Person-Centred Care", "Dementia Support", "Medication Assistance"];
+      : [];
 
-  const expYears = job.requiredExperience || 2;
+  const expYears = job.requiredExperience ?? 0;
 
   // Other related jobs
   const relatedJobs = allJobs.filter((j) => j.id !== job.id).slice(0, 3);
@@ -532,6 +543,11 @@ export const JobDetailView = () => {
                   >
                     Cancel
                   </button>
+                  {applyError && (
+                    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                      {applyError}
+                    </p>
+                  )}
                   <button
                     type="submit"
                     disabled={isSubmitting}

@@ -39,34 +39,10 @@ export default function JobPosts() {
     setLoading(true);
     setError(null);
     try {
-      let remoteJobs: JobItem[] = [];
-      try {
-        const res = await createJobApi.getMyJobs();
-        if (res?.data && Array.isArray(res.data)) {
-          remoteJobs = res.data;
-        }
-      } catch (err: any) {
-        console.warn("Could not fetch jobs from API, showing cached/local jobs:", err?.message);
-      }
-
-      // Merge with localStorage demo posted jobs
-      let localJobs: JobItem[] = [];
-      if (typeof window !== "undefined") {
-        try {
-          localJobs = JSON.parse(localStorage.getItem("bedders_posted_jobs") || "[]");
-        } catch (e) {}
-      }
-
-      // Combine & remove duplicate IDs
-      const combinedMap = new Map<string, JobItem>();
-      [...localJobs, ...remoteJobs].forEach((item) => {
-        const key = item._id || item.id;
-        if (key && !combinedMap.has(key)) {
-          combinedMap.set(key, item);
-        }
-      });
-
-      setJobs(Array.from(combinedMap.values()));
+      // Only the company's real jobs from the API.
+      const res = await createJobApi.getMyJobs();
+      setJobs(res?.data && Array.isArray(res.data) ? res.data : []);
+      if (typeof window !== "undefined") localStorage.removeItem("bedders_posted_jobs");
     } catch (err: any) {
       setError(err?.message || "Failed to load job listings");
     } finally {
@@ -85,28 +61,14 @@ export default function JobPosts() {
 
     setActionLoadingId(jobId);
     try {
-      try {
-        await createJobApi.closeJob(jobId);
-      } catch (e) {
-        console.warn("Closed locally:", e);
-      }
-
-      // Update state & localStorage
+      await createJobApi.closeJob(jobId);
       setJobs((prev) =>
         prev.map((j) =>
           j._id === jobId || j.id === jobId ? { ...j, status: "closed" } : j
         )
       );
-
-      if (typeof window !== "undefined") {
-        const local: JobItem[] = JSON.parse(
-          localStorage.getItem("bedders_posted_jobs") || "[]"
-        );
-        const updated = local.map((j) =>
-          j._id === jobId || j.id === jobId ? { ...j, status: "closed" } : j
-        );
-        localStorage.setItem("bedders_posted_jobs", JSON.stringify(updated));
-      }
+    } catch (err: any) {
+      setError(err?.message || "Could not close this job");
     } finally {
       setActionLoadingId(null);
       setJobToClose(null);

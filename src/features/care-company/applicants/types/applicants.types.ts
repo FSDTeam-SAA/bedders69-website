@@ -1,6 +1,7 @@
 export interface ApplicantDocument {
   name: string;
   size: string;
+  url?: string;
 }
 
 export interface Applicant {
@@ -18,6 +19,9 @@ export interface Applicant {
   verified: boolean;
   notes: string;
   documents: ApplicantDocument[];
+  coverLetter?: string;
+  expectedSalary?: string;
+  availableFrom?: string;
   createdAt?: string;
   updatedAt?: string;
 }

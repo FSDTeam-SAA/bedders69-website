@@ -41,13 +41,13 @@ function normalizeStaffingStatus(statusRaw?: string): "New" | "Searching" | "Com
   return "New";
 }
 
-function mapBackendStaffingRequest(item: any): StaffingRequest {
+export function mapBackendStaffingRequest(item: any): StaffingRequest {
   return {
     id: item._id || item.id,
     careCompany: item.name || item.careCompany || item.companyName || "Care Facility",
-    position: item.category || item.position || item.role || "Healthcare Assistant",
+    position: item.category || item.position || item.role || "Not specified",
     carersNeeded: typeof item.carersNeeded === "number" ? item.carersNeeded : 1,
-    location: item.location || item.city || "United Kingdom",
+    location: item.location || item.city || "Not specified",
     postDate:
       item.time ||
       (item.createdAt
@@ -57,7 +57,7 @@ function mapBackendStaffingRequest(item: any): StaffingRequest {
             year: "numeric",
           })
         : "Recent"),
-    salary: item.salary || item.payRate || "Competitive",
+    salary: item.salary || item.payRate || "Not specified",
     status: normalizeStaffingStatus(item.status),
     description: item.message || item.description || "",
     assignedCarers: typeof item.assignedCarers === "number" ? item.assignedCarers : 0,

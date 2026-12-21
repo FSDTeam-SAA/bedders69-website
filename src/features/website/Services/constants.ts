@@ -15,7 +15,7 @@ export const UK_CITIES = [
 ];
 
 export const LOOKING_FOR_OPTIONS = [
-  { value: "care", label: "Care" },
+  { value: "care", label: "Care Companies" },
   { value: "agency", label: "Care Agencies" },
   { value: "products", label: "Products" },
   { value: "jobs", label: "Jobs" },

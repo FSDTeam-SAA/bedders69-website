@@ -29,6 +29,8 @@ export interface CarerItem {
   isAvailable?: boolean;
   professionalSummary?: string;
   hourlyRate?: string;
+  /** True when the carer uploaded a DBS certificate (the file itself is private). */
+  hasDbsCertificate?: boolean;
   createdAt?: string;
 }
 

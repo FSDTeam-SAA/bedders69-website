@@ -1,6 +1,7 @@
 "use client";
 
 import { FaHeart } from "react-icons/fa";
+import { NO_IMAGE_PLACEHOLDER } from "@/lib/placeholder";
 import Image from "next/image";
 import { useCart } from "@/context/CartContext";
 import { useState } from "react";
@@ -15,7 +16,8 @@ export interface ProductCardProps {
   price: string;
 }
 
-const DEFAULT_IMAGE = "/images/product-1.png";
+// Neutral tile instead of a photo of an unrelated product.
+const DEFAULT_IMAGE = NO_IMAGE_PLACEHOLDER;
 
 const ProductCard = ({
   id,
@@ -23,7 +25,7 @@ const ProductCard = ({
   seller,
   image = DEFAULT_IMAGE,
   category,
-  rating = "4.9",
+  rating,
   price,
 }: ProductCardProps) => {
   const { addToCart } = useCart();

@@ -1,4 +1,5 @@
-export type PlanType = "free" | "premium" | "business";
+/** "free" or a membership plan id from the API. */
+export type PlanType = string;
 
 export interface PricingPlan {
   id: PlanType;

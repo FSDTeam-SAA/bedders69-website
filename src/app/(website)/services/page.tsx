@@ -1,13 +1,22 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ServicesHero } from "@/features/website/Services/components/ServicesHero";
 import { ServicesFilterSidebar } from "@/features/website/Services/components/ServicesFilterSidebar";
 import { ServicesList } from "@/features/website/Services/components/ServicesList";
 import { CommitmentSection } from "@/features/website/Services/components/CommitmentSection";
 
+// Categories that have their own directory page; /services lists care companies only.
+const CATEGORY_PAGES: Record<string, string> = {
+  agency: "/agencies",
+  carers: "/find-care",
+  jobs: "/jobs",
+  products: "/marketplace",
+};
+
 const ServicesContent = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get("search") || searchParams.get("q") || "";
   const urlLocation = searchParams.get("location") || "";
@@ -67,7 +76,22 @@ const ServicesContent = () => {
     setSearchTriggeredLookingFor("");
   };
 
+  const goToCategoryPage = (lookingFor: string, query: string) => {
+    const page = CATEGORY_PAGES[lookingFor];
+    if (!page) return false;
+    const q = query.trim();
+    router.push(q ? `${page}?search=${encodeURIComponent(q)}` : page);
+    return true;
+  };
+
+  // A link like /services?lookingFor=agency belongs to another directory.
+  useEffect(() => {
+    goToCategoryPage(urlLookingFor, urlSearch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlLookingFor, urlSearch]);
+
   const handleSearch = () => {
+    if (goToCategoryPage(selectedLookingFor, searchQuery)) return;
     setSearchTriggeredQuery(searchQuery);
     setSearchTriggeredLocation(selectedLocation);
     setSearchTriggeredLookingFor(selectedLookingFor);

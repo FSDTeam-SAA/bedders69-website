@@ -54,8 +54,15 @@ const Footer = () => {
             </h3>
 
             <nav className="flex flex-col items-start gap-3">
-              {["Home", "Find Care", "Jobs", "Agencies", "Marketplace", "Membership", "About"].map((item) => (
-                <a key={item} href="#" className="text-base font-normal leading-6 text-gray-200 transition hover:text-white sm:text-lg">
+              {[
+                ["Home", "/"],
+                ["Find Care", "/find-care"],
+                ["Jobs", "/jobs"],
+                ["Agencies", "/agencies"],
+                ["Marketplace", "/marketplace"],
+                ["FAQ", "/faq"],
+              ].map(([item, href]) => (
+                <a key={item} href={href} className="text-base font-normal leading-6 text-gray-200 transition hover:text-white sm:text-lg">
                   {item}
                 </a>
               ))}

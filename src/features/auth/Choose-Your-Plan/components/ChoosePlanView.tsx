@@ -4,27 +4,21 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, CheckCircle2, Tag, X, AlertCircle } from "lucide-react";
 import { PlanType, PricingPlan } from "../types/choose-plan.types";
+import membershipApi from "@/features/website/Membership/api/membershipApi";
 
-const PLANS: PricingPlan[] = [
-  {
-    id: "free",
-    name: "Free",
-    price: "$0",
-    description: "Basic listing and search",
-  },
-  {
-    id: "premium",
-    name: "Premium",
-    price: "$49/mo",
-    description: "Featured listing, verified badge, analytics",
-  },
-  {
-    id: "business",
-    name: "Business",
-    price: "$149/mo",
-    description: "Everything + dedicated support + API",
-  },
-];
+// Always offered: start without paying and choose a plan later in the dashboard.
+const FREE_PLAN: PricingPlan = {
+  id: "free",
+  name: "Start free",
+  price: "£0",
+  description: "Create your account now and choose a membership later",
+};
+
+const AUDIENCE_BY_TYPE: Record<string, string> = {
+  care_company: "care_company",
+  agency: "agency",
+  carer: "carer",
+};
 
 export const ChoosePlanView = () => {
   const router = useRouter();
@@ -48,7 +42,28 @@ export const ChoosePlanView = () => {
     accountType === "service_provider" ||
     accountType === "service";
 
-  const [selectedPlan, setSelectedPlan] = useState<PlanType>("free");
+  const [selectedPlan, setSelectedPlan] = useState<PlanType>(membershipPlanId || "free");
+  const [plans, setPlans] = useState<PricingPlan[]>([FREE_PLAN]);
+
+  // Real membership plans for this account type (from the admin panel).
+  useEffect(() => {
+    const audience = AUDIENCE_BY_TYPE[accountType];
+    if (!audience) return;
+    membershipApi
+      .getMembershipPackages({ audience })
+      .then((items: any[]) => {
+        const mapped: PricingPlan[] = items
+          .filter((p) => Number(p.price) > 0)
+          .map((p) => ({
+            id: String(p._id),
+            name: p.title,
+            price: `£${Number(p.price).toFixed(2).replace(/\.00$/, "")}/${p.duration === "yearly" ? "yr" : "mo"}`,
+            description: String(p.content || "").split(/\r?\n/)[0].slice(0, 120),
+          }));
+        setPlans([FREE_PLAN, ...mapped]);
+      })
+      .catch(() => setPlans([FREE_PLAN]));
+  }, [accountType]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
@@ -172,10 +187,12 @@ export const ChoosePlanView = () => {
 
       const role = businessInfo.accountType || accountType || "care_company";
       const email = (businessInfo.email || "").trim().toLowerCase();
-      const password = businessInfo.password || "Secret123!";
+      const password = businessInfo.password || "";
+      // Membership to pay for straight after sign-up (if any).
+      const planToBuy = selectedPlan !== "free" ? selectedPlan : membershipPlanId;
       const fullName = businessInfo.companyName || "Organization";
 
-      if (email) {
+      if (email && password) {
         // Register in backend
         await fetch("/api/auth/register", {
           method: "POST",
@@ -197,8 +214,8 @@ export const ChoosePlanView = () => {
 
         if (loginRes.ok) {
           const loginData = await loginRes.json();
-          if (membershipPlanId) {
-            const checkoutRes = await fetch(`/api/membership/checkout/${encodeURIComponent(membershipPlanId)}`, {
+          if (planToBuy) {
+            const checkoutRes = await fetch(`/api/membership/checkout/${encodeURIComponent(planToBuy)}`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ couponCode: appliedCoupon?.couponCode || undefined }),
@@ -340,7 +357,7 @@ export const ChoosePlanView = () => {
 
         {/* Plans Card */}
         <div className="mt-8 flex w-full flex-col gap-4 rounded-2xl border border-slate-100/90 bg-white p-6 shadow-[0px_10px_35px_rgba(27,44,84,0.06)] sm:p-8">
-          {PLANS.map((plan) => {
+          {plans.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             return (
               <div

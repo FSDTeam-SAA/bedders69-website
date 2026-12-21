@@ -14,6 +14,9 @@ export interface ApiResponse<T> {
 
 export interface AgencyItem {
   id: string;
+  userId?: string;
+  logo?: string;
+  coverPhoto?: string;
   organizationName: string;
   email: string;
   phoneNumber?: string;
@@ -42,10 +45,9 @@ export interface AgencyProps {
   id?: string;
   name: string;
   location: string;
-  rating: string;
-  reviews: number;
   services: string[];
   imageBg?: string;
+  logo?: string;
   phone?: string;
   email?: string;
   website?: string;

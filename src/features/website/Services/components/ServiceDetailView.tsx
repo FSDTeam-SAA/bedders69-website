@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   MapPin,
-  Star,
   Clock,
   Phone,
   ArrowLeft,
@@ -23,8 +22,10 @@ import {
   X,
 } from "lucide-react";
 import servicesApi from "../api/servicesApi";
+import { agenciesApi } from "@/features/website/Agencies/api/agenciesApi";
 import { CareCompanyItem } from "../types/services.types";
 import jobsApi from "@/features/website/Jobs/api/jobsApi";
+import { cqcPublicUrl, organizationTypeLabel } from "@/lib/cqc";
 import { JobItem } from "@/features/website/Jobs/types/jobs.types";
 
 import contactRequestsApi from "@/features/care-company/contact-requests/api/contactRequestsApi";
@@ -35,7 +36,7 @@ export const ServiceDetailView = () => {
   const rawId = (params?.id as string) || "";
   const decodedSlug = decodeURIComponent(rawId).toLowerCase().replace(/\s+/g, "-");
 
-  const [activeTab, setActiveTab] = useState<"Overview" | "Jobs" | "Reviews">("Overview");
+  const [activeTab, setActiveTab] = useState<"Overview" | "Jobs">("Overview");
   const [company, setCompany] = useState<CareCompanyItem | null>(null);
   const [allJobs, setAllJobs] = useState<JobItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -164,16 +165,38 @@ export const ServiceDetailView = () => {
         ]);
 
         if (isMounted) {
-          if (compRes?.data) {
-            const found = compRes.data.find(
-              (c) =>
-                c.id === rawId ||
-                c.companyName.toLowerCase().replace(/\s+/g, "-") === decodedSlug ||
-                encodeURIComponent(c.companyName.toLowerCase().replace(/\s+/g, "-")) === rawId
-            );
+          const found = compRes?.data?.find(
+            (c) =>
+              c.id === rawId ||
+              c.companyName.toLowerCase().replace(/\s+/g, "-") === decodedSlug ||
+              encodeURIComponent(c.companyName.toLowerCase().replace(/\s+/g, "-")) === rawId
+          );
 
-            if (found) {
-              setCompany(found);
+          if (found) {
+            setCompany(found);
+          } else {
+            // Not a care company? The same "View Details" link is used for
+            // recruitment agencies, so look the id/slug up there too.
+            const agency = await agenciesApi.getAgencyByIdOrSlug(rawId).catch(() => null);
+            if (agency && isMounted) {
+              setCompany({
+                id: agency.id,
+                userId: agency.userId,
+                companyName: agency.organizationName,
+                email: agency.email,
+                phoneNumber: agency.phoneNumber,
+                address: agency.address,
+                postCode: agency.postCode,
+                websiteLink: agency.websiteLink,
+                logo: agency.logo,
+                coverPhoto: agency.coverPhoto,
+                coverageRegions:
+                  agency.city && agency.city !== agency.address ? [agency.city] : [],
+                serviceOffered: agency.services || [],
+                status: agency.status,
+                profileCompletionStatus: agency.profileCompletionStatus,
+                createdAt: agency.createdAt,
+              });
             }
           }
 
@@ -210,10 +233,7 @@ export const ServiceDetailView = () => {
       return false;
     });
 
-    // If specific company has no direct jobs, show related jobs from the area
-    if (matched.length === 0 && allJobs.length > 0) {
-      return allJobs.slice(0, 3);
-    }
+    // Only this company's own jobs — never borrow another company's.
     return matched;
   }, [company, allJobs]);
 
@@ -264,22 +284,37 @@ export const ServiceDetailView = () => {
   }
 
   const companyName = company.companyName;
-  const location =
-    company.address ||
-    company.postCode ||
-    (company.coverageRegions && company.coverageRegions.length > 0
-      ? company.coverageRegions.join(", ")
-      : "United Kingdom");
-
-  const servicesList =
-    company.serviceOffered && company.serviceOffered.length > 0
-      ? company.serviceOffered
-      : ["Elderly Care", "Personal Support", "Dementia Care"];
-
-  const regionsList =
-    company.coverageRegions && company.coverageRegions.length > 0
-      ? company.coverageRegions
-      : [location];
+  // Everything below comes from the company profile; empty fields are hidden.
+  const location = company.address?.trim() || "";
+  const servicesList = (company.serviceOffered || []).filter(Boolean);
+  const regionsList = (company.coverageRegions || []).filter(Boolean);
+  const typeLabel = organizationTypeLabel(company.organizationType);
+  const cqcNumber = company.cqcRegistrationNumber?.trim() || "";
+  const facts: { label: string; value: React.ReactNode }[] = [
+    { label: "Organization Type", value: typeLabel },
+    ...(cqcNumber
+      ? [{
+          label: "CQC Registration No.",
+          value: (
+            <a
+              href={cqcPublicUrl(cqcNumber)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#0A66C2] underline-offset-2 hover:underline"
+              title="View on the official CQC website"
+            >
+              {cqcNumber} ↗
+            </a>
+          ),
+        }]
+      : []),
+    ...(company.cqcRating ? [{ label: "CQC Rating", value: company.cqcRating }] : []),
+    ...(regionsList.length ? [{ label: "Coverage Regions", value: regionsList.join(", ") }] : []),
+    ...(company.postCode ? [{ label: "Postcode", value: company.postCode }] : []),
+    ...(company.founded ? [{ label: "Founded", value: company.founded }] : []),
+    ...(company.staffCount ? [{ label: "Staff", value: company.staffCount }] : []),
+    ...(company.phoneNumber ? [{ label: "Phone", value: company.phoneNumber }] : []),
+  ];
 
   return (
     <main className="min-h-screen bg-[#F4F7FC] pb-24 font-['Wix_Madefor_Text'] text-slate-800">
@@ -308,7 +343,8 @@ export const ServiceDetailView = () => {
             {companyName}
           </h1>
           <p className="text-sm md:text-base text-white/90 font-normal leading-relaxed max-w-2xl mx-auto">
-            Verified Care Provider · Delivering Professional & Compassionate Services
+            {typeLabel}
+            {location ? ` · ${location}` : ""}
           </p>
         </div>
       </section>
@@ -322,19 +358,34 @@ export const ServiceDetailView = () => {
               <h2 className="text-2xl md:text-3xl font-bold text-[#1B2C54] leading-tight">
                 {companyName}
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
-                <CheckCircle2 className="size-3.5" />
-                Verified & Regulated
+              <span className="inline-flex items-center rounded-full bg-[#E5F2FC] px-3 py-1 text-xs font-bold text-[#0A66C2]">
+                {typeLabel}
               </span>
+              {cqcNumber && (
+                <a
+                  href={cqcPublicUrl(cqcNumber)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="View this registration on the official CQC website"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  CQC Registered · {cqcNumber} ↗
+                </a>
+              )}
             </div>
 
             {/* Meta Row */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 font-medium">
-              <div className="flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-slate-400" />
-                <span>{location}</span>
-              </div>
-              <span className="text-slate-300">•</span>
+              {location && (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="size-3.5 text-slate-400" />
+                    <span>{location}</span>
+                  </div>
+                  <span className="text-slate-300">•</span>
+                </>
+              )}
               {company.postCode && (
                 <>
                   <div className="flex items-center gap-1">
@@ -355,7 +406,7 @@ export const ServiceDetailView = () => {
 
           {/* Tab Navigation */}
           <div className="flex gap-8 border-t border-slate-100 pt-5">
-            {(["Overview", "Jobs", "Reviews"] as const).map((tab) => {
+            {(["Overview", "Jobs"] as const).map((tab) => {
               const isActive = activeTab === tab;
               return (
                 <button
@@ -390,20 +441,17 @@ export const ServiceDetailView = () => {
             {activeTab === "Overview" && (
               <>
                 {/* About Card */}
-                <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
-                  <h3 className="text-base font-bold text-[#1B2C54]">About {companyName}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    {companyName} is a verified, regulated care provider based in {location}.
-                    We specialize in {servicesList.join(", ")}—providing person-centred, compassionate care
-                    that enhances independence, quality of life, and safety for individuals and their families.
-                  </p>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    Our team of experienced care workers and qualified professionals undergo comprehensive
-                    checks, training, and regular assessments to deliver the highest clinical and social care standards.
-                  </p>
-                </div>
+                {company.about?.trim() && (
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
+                    <h3 className="text-base font-bold text-[#1B2C54]">About {companyName}</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                      {company.about}
+                    </p>
+                  </div>
+                )}
 
                 {/* Services Card */}
+                {servicesList.length > 0 && (
                 <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
                   <h3 className="text-base font-bold text-[#1B2C54]">Services Offered</h3>
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -417,32 +465,29 @@ export const ServiceDetailView = () => {
                     ))}
                   </div>
                 </div>
+                )}
 
                 {/* Service Hours Card */}
-                <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
-                  <h3 className="text-base font-bold text-[#1B2C54]">Service Hours</h3>
-                  <div className="flex items-center gap-2.5 text-sm text-slate-600">
-                    <Clock className="size-4 text-slate-400 shrink-0" />
-                    <span>Monday – Friday: 7:00 AM – 7:00 PM · Emergency Support: 24/7</span>
+                {company.serviceHours?.trim() && (
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
+                    <h3 className="text-base font-bold text-[#1B2C54]">Service Hours</h3>
+                    <div className="flex items-center gap-2.5 text-sm text-slate-600">
+                      <Clock className="size-4 text-slate-400 shrink-0" />
+                      <span>{company.serviceHours}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Details & Regions Card */}
+                {/* Registration & Details Card */}
                 <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-3">
-                  <h3 className="text-base font-bold text-[#1B2C54]">Coverage & Verification</h3>
+                  <h3 className="text-base font-bold text-[#1B2C54]">Registration & Details</h3>
                   <div className="flex flex-col pt-1 divide-y divide-slate-100">
-                    <div className="flex justify-between items-center py-2.5">
-                      <span className="text-sm text-slate-500 font-medium">Coverage Regions</span>
-                      <span className="text-sm font-bold text-[#0A66C2]">{regionsList.join(", ")}</span>
-                    </div>
-                    <div className="flex justify-between items-center py-2.5">
-                      <span className="text-sm text-slate-500 font-medium">Status</span>
-                      <span className="text-sm font-bold text-emerald-600">Approved & Verified</span>
-                    </div>
-                    <div className="flex justify-between items-center py-2.5">
-                      <span className="text-sm text-slate-500 font-medium">Postcode</span>
-                      <span className="text-sm font-bold text-slate-700">{company.postCode || "UK Area"}</span>
-                    </div>
+                    {facts.map((fact) => (
+                      <div key={fact.label} className="flex justify-between items-center gap-4 py-2.5">
+                        <span className="text-sm text-slate-500 font-medium">{fact.label}</span>
+                        <span className="text-sm font-bold text-slate-700 text-right">{fact.value}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </>
@@ -515,75 +560,6 @@ export const ServiceDetailView = () => {
                     ))}
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* REVIEWS TAB */}
-            {activeTab === "Reviews" && (
-              <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col gap-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                  <div>
-                    <h3 className="text-base font-bold text-[#1B2C54]">Client & Family Reviews</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">Verified feedback from real care recipients</p>
-                  </div>
-                  <button
-                    onClick={() => alert("Review submission form for " + companyName)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-700 bg-cyan-50 px-4 py-2 text-xs font-bold text-cyan-700 hover:bg-cyan-100 transition"
-                  >
-                    <Send className="size-3.5" />
-                    Write a Review
-                  </button>
-                </div>
-
-                {/* Rating Overview */}
-                <div className="flex items-center gap-6 p-4 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-center">
-                    <span className="text-3xl font-extrabold text-[#1B2C54]">4.9</span>
-                    <div className="flex items-center justify-center mt-1">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="size-3.5 fill-amber-400 text-amber-400" />
-                      ))}
-                    </div>
-                    <span className="text-[10px] text-slate-400">Overall Rating</span>
-                  </div>
-                  <div className="flex-1 text-xs text-slate-600 border-l border-slate-200 pl-6 space-y-1">
-                    <p><strong>100%</strong> of reviewers recommend {companyName}</p>
-                    <p className="text-slate-500">Punctuality: 5.0 · Clinical Care: 4.9 · Communication: 4.8</p>
-                  </div>
-                </div>
-
-                {/* Reviews List */}
-                <div className="flex flex-col gap-4 divide-y divide-slate-100">
-                  <div className="flex flex-col gap-2 pt-2">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 text-xs">Sarah Jenkins (Family Member)</span>
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star key={i} className="size-3 fill-amber-400 text-amber-400" />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-slate-600 text-xs leading-relaxed">
-                      "The team at {companyName} has been exceptional. From the initial care assessment to daily home visits, they have treated my father with utmost dignity and empathy."
-                    </p>
-                    <span className="text-[10px] text-slate-400">Verified Review · 2 weeks ago</span>
-                  </div>
-
-                  <div className="flex flex-col gap-2 pt-4">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 text-xs">David Miller (Private Client)</span>
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star key={i} className="size-3 fill-amber-400 text-amber-400" />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-slate-600 text-xs leading-relaxed">
-                      "High quality and reliable service in {location}. The caregivers are always on time, polite, and very well trained. Highly recommended!"
-                    </p>
-                    <span className="text-[10px] text-slate-400">Verified Review · 1 month ago</span>
-                  </div>
-                </div>
               </div>
             )}
           </div>
@@ -670,9 +646,21 @@ export const ServiceDetailView = () => {
               <h4 className="text-sm font-bold text-[#1B2C54]">Quick Summary</h4>
               <div className="text-xs text-slate-500 space-y-2">
                 <p><strong>Provider:</strong> {companyName}</p>
-                <p><strong>Location:</strong> {location}</p>
-                <p><strong>Available Services:</strong> {servicesList.length} categories</p>
-                <p><strong>Verification:</strong> UK Regulated & Active</p>
+                <p><strong>Type:</strong> {typeLabel}</p>
+                {location && <p><strong>Location:</strong> {location}</p>}
+                {servicesList.length > 0 && (
+                  <p><strong>Available Services:</strong> {servicesList.length} categories</p>
+                )}
+                <p>
+                  <strong>CQC Registration:</strong>{" "}
+                  {cqcNumber ? (
+                    <a href={cqcPublicUrl(cqcNumber)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0A66C2] hover:underline">
+                      {cqcNumber} ↗
+                    </a>
+                  ) : (
+                    "Not provided"
+                  )}
+                </p>
               </div>
             </div>
           </div>

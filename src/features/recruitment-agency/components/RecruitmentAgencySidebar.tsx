@@ -14,6 +14,7 @@ import {
   Shield,
   Users,
   X,
+  Medal,
 } from "lucide-react";
 
 const navigation = [
@@ -23,6 +24,7 @@ const navigation = [
   { label: "Job Management", href: "/recruitment-agency/job-management", icon: Briefcase },
   { label: "Applicant Management", href: "/recruitment-agency/applicant-management", icon: Users },
   { label: "Carer Directory", href: "/recruitment-agency/carer-directory", icon: ContactRound },
+  { label: "Membership", href: "/membership", icon: Medal },
   { label: "Security", href: "/recruitment-agency/security", icon: Shield },
 ];
 

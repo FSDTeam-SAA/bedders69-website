@@ -84,7 +84,7 @@ export const MarketplaceList = ({
           rawPrice: item.price,
           rating: ratingVal,
           category: item.category,
-          seller: item.sellerUserId?.fullName || "Verified Care Supplier",
+          seller: item.sellerUserId?.fullName || "Care Supplier",
           imageBg: gradientBackgrounds[idx % gradientBackgrounds.length],
           imageUrl: photo,
           description: item.description,

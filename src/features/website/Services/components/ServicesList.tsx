@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { MapPin, ChevronLeft, ChevronRight, Building2, ArrowUpRight } from "lucide-react";
+import { ORGANIZATION_TYPES, organizationTypeLabel, organizationTypePlural } from "@/lib/cqc";
+import { MapPin, ChevronLeft, ChevronRight, Building2, ArrowUpRight, Navigation } from "lucide-react";
 import Link from "next/link";
 import servicesApi from "../api/servicesApi";
 import { CareCompanyItem } from "../types/services.types";
+import { formatMiles, looksLikeUkPostcode } from "../utils/postcode";
 
 interface ServicesListProps {
   searchQuery: string;
@@ -26,31 +28,32 @@ export const ServicesList = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [backendCompanies, setBackendCompanies] = useState<CareCompanyItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [nearestTo, setNearestTo] = useState<string | null>(null);
+  // "" = all types; otherwise care_company / care_home / nursing_home.
+  const [organizationType, setOrganizationType] = useState("");
   const itemsPerPage = 6;
 
-  // Used only when an API record has no uploaded image.
-  const providerImages = [
-    "https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&q=80&w=400",
-    "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=400",
-    "https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&q=80&w=400",
-    "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
-    "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&q=80&w=400",
-    "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&q=80&w=400",
-  ];
+  // A postcode search asks the API for every company, nearest first.
+  const postcodeSearch = looksLikeUkPostcode(searchQuery) ? searchQuery.trim() : "";
 
-  // Fetch all care companies from backend API
+  // Fetch care companies from backend API
   useEffect(() => {
     let isMounted = true;
     async function fetchCompanies() {
       setIsLoading(true);
       try {
         const response = await servicesApi.getCareCompanies({
-          limit: 50,
+          limit: 100,
           page: 1,
+          ...(postcodeSearch ? { search: postcodeSearch } : {}),
+          ...(organizationType ? { organizationType } : {}),
         });
 
         if (response && response.data && isMounted) {
           setBackendCompanies(response.data);
+          setNearestTo(
+            response.meta?.sortedBy === "distance" ? response.meta.postcode || postcodeSearch : null
+          );
         }
       } catch (err) {
         console.warn("Could not fetch care companies:", err);
@@ -65,32 +68,25 @@ export const ServicesList = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [postcodeSearch, organizationType]);
 
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedLocation, selectedLookingFor, selectedServiceTypes, selectedRegions, selectedRating]);
+  }, [searchQuery, selectedLocation, selectedLookingFor, selectedServiceTypes, selectedRegions, selectedRating, organizationType]);
 
   // Format API companies for the listing.
   const allCompanies = useMemo(() => {
-    return backendCompanies.map((c, index) => {
-        const image =
-          c.coverPhoto ||
-          c.logo ||
-          providerImages[index % providerImages.length];
+    return backendCompanies.map((c) => {
+        const image = c.coverPhoto || c.logo || "";
 
         const loc =
-          c.address ||
-          c.postCode ||
+          [c.address, c.postCode].filter(Boolean).join(", ") ||
           (c.coverageRegions && c.coverageRegions.length > 0
             ? c.coverageRegions.join(", ")
-            : "United Kingdom");
+            : "");
 
-        const tags =
-          c.serviceOffered && c.serviceOffered.length > 0
-            ? c.serviceOffered
-            : ["Care Provider", "Verified"];
+        const tags = c.serviceOffered && c.serviceOffered.length > 0 ? c.serviceOffered : [];
 
         return {
           id: c.id,
@@ -98,12 +94,13 @@ export const ServicesList = ({
           location: loc,
           tags: tags,
           image: image,
-          rating: "4.9",
-          reviews: "18 reviews",
+          typeLabel: organizationTypeLabel(c.organizationType),
+          cqcNumber: c.cqcRegistrationNumber || "",
           email: c.email,
           phone: c.phoneNumber,
           website: c.websiteLink,
           coverageRegions: c.coverageRegions || [loc],
+          distanceMiles: typeof c.distanceMiles === "number" ? c.distanceMiles : null,
         };
       });
   }, [backendCompanies]);
@@ -112,7 +109,7 @@ export const ServicesList = ({
   const filteredCompanies = useMemo(() => {
     return allCompanies.filter((company) => {
       // 1. Text search (name, location, or tags)
-      if (searchQuery && searchQuery.trim() !== "") {
+      if (searchQuery && searchQuery.trim() !== "" && !nearestTo) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = company.name.toLowerCase().includes(q);
         const matchesLoc = company.location.toLowerCase().includes(q);
@@ -156,18 +153,11 @@ export const ServicesList = ({
         if (!matchesType) return false;
       }
 
-      // 6. Rating filter
-      if (selectedRating && selectedRating.trim() !== "") {
-        const stars = parseInt(selectedRating.split(" ")[0], 10);
-        const companyRating = parseFloat(company.rating);
-        if (companyRating < stars || companyRating >= stars + 1) {
-          return false;
-        }
-      }
+      // Companies have no star ratings in the database, so there is no rating filter.
 
       return true;
     });
-  }, [allCompanies, searchQuery, selectedLocation, selectedLookingFor, selectedRegions, selectedServiceTypes, selectedRating]);
+  }, [allCompanies, searchQuery, nearestTo, selectedLocation, selectedLookingFor, selectedRegions, selectedServiceTypes, selectedRating]);
 
   // Pagination calculation
   const totalItems = filteredCompanies.length;
@@ -210,16 +200,45 @@ export const ServicesList = ({
       {/* Header Info & Count */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
         <h2 className="text-lg font-bold text-[#1B2C54]">
-          Care Providers{" "}
+          {organizationType ? organizationTypePlural(organizationType) : "CQC Registered Companies"}{" "}
           <span className="text-sm font-normal text-slate-500">
             ({totalItems} found)
           </span>
+          {nearestTo && (
+            <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-cyan-700">
+              <Navigation className="size-3.5" />
+              Nearest to {nearestTo}
+            </span>
+          )}
         </h2>
         {totalItems > 0 && (
           <span className="text-xs text-slate-400 font-medium hidden sm:inline-block">
             Page {currentPage} of {totalPages}
           </span>
         )}
+      </div>
+
+      {/* Organization type filter */}
+      <div className="-mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Organization type">
+        {[{ value: "", label: "All" }, ...ORGANIZATION_TYPES.map((t) => ({ value: t.value, label: t.plural }))].map((opt) => {
+          const active = organizationType === opt.value;
+          return (
+            <button
+              key={opt.value || "all"}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setOrganizationType(opt.value)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? "border-cyan-700 bg-cyan-700 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Loading State */}
@@ -246,10 +265,9 @@ export const ServicesList = ({
       {!isLoading && paginatedCompanies.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {paginatedCompanies.map((company) => {
-            const slug = encodeURIComponent(
-              company.name.toLowerCase().replace(/\s+/g, "-")
-            );
-            const detailsUrl = `/services/${slug}`;
+            const detailsUrl = `/services/${encodeURIComponent(
+              company.id || company.name.toLowerCase().replace(/\s+/g, "-")
+            )}`;
 
             return (
               <div
@@ -261,11 +279,20 @@ export const ServicesList = ({
                   href={detailsUrl}
                   className="h-44 w-full relative overflow-hidden bg-slate-100 block cursor-pointer"
                 >
-                  <img
-                    src={company.image}
-                    alt={company.name}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  {company.image ? (
+                    <img
+                      src={company.image}
+                      alt={company.name}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-slate-100 to-cyan-50 text-cyan-700/70">
+                      <span className="text-4xl font-bold">
+                        {company.name.trim().charAt(0).toUpperCase()}
+                      </span>
+                      <span className="text-[10px] font-medium text-slate-400">No image available</span>
+                    </div>
+                  )}
                   <div className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-white/90 text-cyan-700 opacity-0 shadow transition-opacity duration-300 group-hover:opacity-100">
                     <ArrowUpRight className="size-4" />
                   </div>
@@ -281,13 +308,37 @@ export const ServicesList = ({
                       </h3>
                     </Link>
 
-                    {/* Location Pin */}
-                    <div className="flex items-center gap-1.5 text-slate-400">
-                      <MapPin className="size-3.5 shrink-0" />
-                      <span className="text-xs font-medium truncate">
-                        {company.location}
-                      </span>
+                    {/* Organization type + CQC */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">{company.typeLabel}</span>
+                      {company.cqcNumber && (
+                        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                          CQC {company.cqcNumber}
+                        </span>
+                      )}
                     </div>
+
+                    {/* Location Pin */}
+                    {company.location && (
+                      <div className="flex items-center gap-1.5 text-slate-400">
+                        <MapPin className="size-3.5 shrink-0" />
+                        <span className="text-xs font-medium truncate">
+                          {company.location}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Distance from the searched postcode */}
+                    {nearestTo && (
+                      <div className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Navigation className="size-3.5 shrink-0 text-emerald-600" />
+                        {company.distanceMiles !== null ? (
+                          <span className="text-emerald-700">{formatMiles(company.distanceMiles)}</span>
+                        ) : (
+                          <span className="text-slate-400">Distance unavailable</span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Badges / Tags */}
                     <div className="flex flex-wrap gap-1.5 pt-1">

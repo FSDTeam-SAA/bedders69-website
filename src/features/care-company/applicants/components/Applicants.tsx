@@ -371,12 +371,29 @@ export default function Applicants() {
                             </div>
                         </div>
 
+                        {(selectedApplicant.coverLetter || selectedApplicant.expectedSalary || selectedApplicant.availableFrom) && (
+                            <div className="space-y-2 rounded-xl border border-neutral-100 bg-slate-50 p-3.5 text-sm">
+                                {selectedApplicant.expectedSalary && (
+                                    <p><span className="text-gray-500">Expected pay:</span> <span className="font-semibold text-slate-800">{selectedApplicant.expectedSalary}</span></p>
+                                )}
+                                {selectedApplicant.availableFrom && (
+                                    <p><span className="text-gray-500">Can start:</span> <span className="font-semibold text-slate-800">{selectedApplicant.availableFrom}</span></p>
+                                )}
+                                {selectedApplicant.coverLetter && (
+                                    <p className="whitespace-pre-line text-slate-700">{selectedApplicant.coverLetter}</p>
+                                )}
+                            </div>
+                        )}
+
                         {/* Documents */}
                         <div className="space-y-2.5">
                             <h3 className="text-slate-800 text-base font-medium font-['Wix_Madefor_Text']">
                                 Documents
                             </h3>
                             <div className="space-y-2">
+                                {selectedApplicant.documents.length === 0 && (
+                                    <p className="text-sm text-gray-500">No documents attached.</p>
+                                )}
                                 {selectedApplicant.documents.map((doc) => (
                                     <div
                                         key={doc.name}
@@ -392,13 +409,17 @@ export default function Applicants() {
                                             <span className="text-gray-500 text-xs font-normal">
                                                 {doc.size}
                                             </span>
-                                            <button
-                                                type="button"
-                                                className="p-1 rounded-md text-gray-500 hover:text-slate-900 hover:bg-gray-200 transition-colors cursor-pointer"
-                                                title="Download Document"
-                                            >
-                                                <Download className="h-4 w-4" />
-                                            </button>
+                                            {doc.url && (
+                                                <a
+                                                    href={doc.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-1 rounded-md text-gray-500 hover:text-slate-900 hover:bg-gray-200 transition-colors"
+                                                    aria-label={`Open ${doc.name}`}
+                                                >
+                                                    <Download className="h-4 w-4" />
+                                                </a>
+                                            )}
                                         </div>
                                     </div>
                                 ))}

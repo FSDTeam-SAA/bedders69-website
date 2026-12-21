@@ -55,7 +55,15 @@ export function useApplicants(initialLimit: number = 5) {
           matchScore: item.matchScore || 0,
           verified: item.verified ?? false,
           notes: item.notes || "",
-          documents: Array.isArray(item.documents) ? item.documents : [],
+          documents: [
+            ...(item.cvUrl ? [{ name: item.cvFileName || "CV", size: "", url: item.cvUrl }] : []),
+            ...(Array.isArray(item.documents) ? item.documents : []),
+          ],
+          coverLetter: item.coverLetter || "",
+          expectedSalary: item.expectedSalary || "",
+          availableFrom: item.availableFrom
+            ? new Date(item.availableFrom).toLocaleDateString("en-GB")
+            : "",
         }));
         setApplicants(formatted);
 

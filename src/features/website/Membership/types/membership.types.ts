@@ -28,6 +28,7 @@ export interface PackageItem {
 }
 
 export interface PackageSearchParams {
+  audience?: string;
   searchTerm?: string;
   type?: string;
   page?: number;

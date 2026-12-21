@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { initialsAvatar } from "@/lib/placeholder";
 import Image from "next/image";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -62,7 +63,7 @@ export default function CarerDetail({ id }: { id?: string }) {
     carer?.profilePicture ||
     carerInfo?.profilePicture ||
     carerInfo?.image ||
-    "/images/carer-male.png";
+    initialsAvatar(name);
 
   const handle = "@" + name.toLowerCase().replace(/[^a-z0-9]/g, "");
 

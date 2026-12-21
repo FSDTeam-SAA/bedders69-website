@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { applyToJob } from "../api/applyToJob";
 import { useRouter, useSearchParams } from "next/navigation";
 import { JobsHero } from "./JobsHero";
 import { JobsFilterSidebar } from "./JobsFilterSidebar";
@@ -79,6 +80,7 @@ export const JobsView = () => {
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isApplicationSubmitted, setIsApplicationSubmitted] = useState(false);
+  const [applyError, setApplyError] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -157,6 +159,7 @@ export const JobsView = () => {
 
     setApplyingJob(job);
     setIsApplicationSubmitted(false);
+    setApplyError("");
     // Reset modal inputs
     setCvFile(null);
     setCoverLetter("");
@@ -197,13 +200,26 @@ export const JobsView = () => {
       return;
     }
 
+    if (!applyingJob?.id) {
+      setApplyError("This job can no longer be applied for.");
+      return;
+    }
+    setApplyError("");
     setIsSubmitting(true);
-
-    // Simulate API Submission
-    setTimeout(() => {
-      setIsSubmitting(false);
+    const result = await applyToJob(applyingJob.id, {
+      cv: cvFile,
+      coverLetter,
+      expectedSalary,
+      availableFrom: startDate,
+    });
+    setIsSubmitting(false);
+    if (result.ok) {
       setIsApplicationSubmitted(true);
-    }, 1200);
+    } else if (result.status === 401) {
+      router.push("/login?redirect=/jobs&reason=job_apply");
+    } else {
+      setApplyError(result.message);
+    }
   };
 
   const handleCloseModal = () => {
@@ -396,6 +412,11 @@ export const JobsView = () => {
                     Cancel
                   </button>
                   
+                  {applyError && (
+                    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                      {applyError}
+                    </p>
+                  )}
                   <button
                     type="submit"
                     disabled={isSubmitting}

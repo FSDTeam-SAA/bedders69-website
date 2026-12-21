@@ -8,6 +8,8 @@ export interface CareCompanyProfile {
   email: string;
   phoneNumber?: string;
   registerNumber?: string;
+  cqcRegistrationNumber?: string;
+  organizationType?: string;
   websiteLink?: string;
   address?: string;
   postCode?: string;
@@ -36,6 +38,8 @@ export interface UpdateCompanyProfilePayload {
   email?: string;
   phoneNumber?: string;
   registerNumber?: string;
+  cqcRegistrationNumber?: string;
+  organizationType?: string;
   websiteLink?: string;
   address?: string;
   postCode?: string;
